@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0b0c">
+  <title>REAL CPA — Central</title>
+  <link rel="stylesheet" href="/dashboard.css">
+  <script src="/dashboard.js" defer></script>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand-row">
+      <img class="brand-logo" src="/logo-real-cpa.svg" alt="REAL CPA">
+      <button class="icon-btn collapse-btn" id="collapse" type="button" aria-label="Recolher barra lateral" aria-expanded="true" title="Recolher barra lateral">☰</button>
+    </div>
+    <nav class="side-nav" aria-label="Navegação principal">
+      <button class="side-link selected" id="wallet-nav" data-page="Carteira" type="button" aria-current="page"><span class="side-ico" aria-hidden="true">▣</span><span class="link-label">Carteira</span></button>
+      <button class="side-link admin-only" id="admin-nav" data-page="Contas" type="button" hidden><span class="side-ico" aria-hidden="true">♙</span><span class="link-label">Contas</span></button>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="profile-row"><div class="avatar" id="user-avatar">A</div><div class="profile-text"><b id="user-name">Administrador</b><small id="user-role">Conta</small></div><button id="logout" class="logout" title="Sair" aria-label="Sair">↗</button></div>
+    </div>
+  </aside>
+  <main class="main-area">
+    <header class="main-header">
+      <button class="mobile-menu icon-btn" id="mobile-menu" type="button" aria-label="Abrir menu" aria-expanded="false" title="Abrir menu">☰</button>
+      <div class="header-brand"><img src="/logo-real-cpa.svg" alt="REAL CPA"><span>REAL CPA</span></div>
+      <button class="run-button header-run" id="run-operation" type="button"><span class="play">▶</span><span class="run-label">RODAR OPERAÇÃO</span></button>
+      <button class="balance-pill header-wallet" id="header-wallet" type="button" aria-label="Abrir carteira"><span class="balance-dot"></span><div><small>CARTEIRA</small><strong id="account-balance">R$ 0,00</strong></div></button>
+    </header>
+    <section class="chat-shell" id="workspace">
+      <div class="ai-topbar-wrap">
+        <div class="ai-topbar-label">INTELIGÊNCIAS</div>
+        <nav class="ai-topbar" id="ai-list" aria-label="Selecionar inteligência">
+          <button class="ai-tab selected" data-chat="CPA I.A"><span class="ai-logo cpa-logo">R</span><span>CPA I.A</span><span class="active-dot"></span></button>
+          <button class="ai-tab" data-chat="Grok"><span class="ai-logo grok-logo">𝕏</span><span>Grok</span></button>
+          <button class="ai-tab" data-chat="Claude"><span class="ai-logo claude-logo">✳</span><span>Claude</span></button>
+          <button class="ai-tab" data-chat="DeepSeek"><span class="ai-logo deepseek-logo">◈</span><span>DeepSeek</span></button>
+          <button class="ai-tab" data-chat="ElevenLabs"><span class="ai-logo eleven-logo">11</span><span>ElevenLabs</span></button>
+        </nav>
+      </div>
+      <div class="chat-content" id="chat-content">
+        <div class="welcome-wrap">
+          <div class="welcome-symbol" id="welcome-symbol">R</div>
+          <div class="overline">CENTRAL DE INTELIGÊNCIA</div>
+          <h1 id="welcome-title">Vamos começar sua operação?</h1>
+          <p id="welcome-description">Vincule seu Telegram para iniciar sua operação com a CPA I.A.</p>
+          <button class="telegram-button" id="telegram-button" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.7 3.3 18.5 20c-.2 1.2-.9 1.5-1.8.9l-5-3.7-2.4 2.3c-.3.3-.5.5-1 .5l.4-5.1 9.3-8.4c.4-.4-.1-.6-.6-.2L6 13.6l-4.9-1.5c-1.1-.3-1.1-1.1.2-1.6L20.4 3c.9-.3 1.7.2 1.3.3Z"/></svg>
+            Vincule seu Telegram
+          </button>
+          <div class="demo-note" id="demo-note">Conecte sua conta pessoal do Telegram para visualizar suas conversas.</div>
+          <section class="telegram-inbox" id="telegram-inbox" hidden>
+            <div class="telegram-inbox-head"><div><span class="overline">CONTA PESSOAL CONECTADA</span><h2 id="telegram-account-phone">Telegram</h2></div><div class="telegram-actions"><button id="telegram-refresh" type="button">↻ Atualizar</button><button id="telegram-disconnect" type="button">Desvincular</button></div></div>
+            <div id="telegram-conversations" class="telegram-conversations"><p class="telegram-empty">Carregando conversas…</p></div>
+            <p class="telegram-privacy">Conversas carregadas da sua conta pessoal. O REAL CPA não envia mensagens por esta tela.</p>
+          </section>
+        </div>
+      </div>
+      <section class="wallet-panel" id="wallet-panel" hidden>
+        <div class="wallet-heading"><div><div class="overline">ÁREA FINANCEIRA</div><h1>Minha carteira</h1><p>Consulte seu saldo e solicite um saque via Pix.</p></div><div class="wallet-heading-icon">▣</div></div>
+        <div class="wallet-balance-card"><div><span>SALDO DISPONÍVEL</span><strong id="wallet-balance-large">R$ 0,00</strong><small>Saldo da sua conta REAL CPA</small></div><div class="wallet-balance-mark">R$</div></div>
+        <form class="withdraw-card" id="withdraw-form">
+          <div class="withdraw-title"><div><span class="overline">TRANSFERÊNCIA</span><h2>Solicitar saque</h2><p>Informe o valor e a chave Pix para receber.</p></div></div>
+          <div class="withdraw-fields">
+            <label class="wallet-field"><span>QUANTO DESEJA SACAR?</span><div class="wallet-input-prefix"><i>R$</i><input name="amount" type="number" min="0.01" step="0.01" placeholder="0,00" required></div></label>
+            <label class="wallet-field"><span>TIPO DE CHAVE PIX</span><select name="pixKeyType" required><option value="cpf">CPF</option><option value="cnpj">CNPJ</option><option value="email">E-mail</option><option value="telefone">Telefone</option><option value="aleatoria">Chave aleatória</option></select></label>
+            <label class="wallet-field pix-key-field"><span>CHAVE PIX</span><input name="pixKey" type="text" maxlength="120" placeholder="Digite sua chave Pix" autocomplete="off" required></label>
+          </div>
+          <button class="wallet-submit" type="submit">Solicitar saque <span>→</span></button>
+          <p class="wallet-feedback" id="withdraw-feedback" role="status"></p>
+          <p class="wallet-disclaimer">A solicitação ficará pendente para análise e processamento. O envio do Pix não é automático.</p>
+        </form>
+        <div class="withdraw-history"><div class="withdraw-history-heading"><h2>Solicitações recentes</h2><button id="refresh-withdrawals" type="button">↻ Atualizar</button></div><div id="withdrawal-list" class="withdrawal-list"><p class="wallet-empty">Carregando solicitações…</p></div></div>
+      </section>
+      <section class="admin-panel" id="admin-panel" hidden>
+        <div class="admin-panel-heading"><div><div class="overline">CONTROLE ADMINISTRATIVO</div><h1>Gerenciar contas</h1><p>Crie usuários e defina o saldo das contas.</p></div><div class="admin-shield">♙</div></div>
+        <form class="admin-create-card" id="admin-create-form"><h2>Criar nova conta</h2><div class="admin-fields">
+          <label class="admin-field"><span>NOME DE USUÁRIO</span><input name="username" minlength="3" maxlength="32" required placeholder="novo.usuario"></label>
+          <label class="admin-field"><span>SENHA (MÍNIMO 10 CARACTERES)</span><input name="password" type="password" minlength="10" required placeholder="Crie uma senha segura"></label>
+          <label class="admin-field"><span>SALDO INICIAL (R$)</span><input name="initialBalance" type="number" min="0" step="0.01" value="0" required></label></div><button class="admin-primary" type="submit">Criar conta</button><p class="admin-feedback" id="admin-feedback" role="status"></p></form>
+        <div class="admin-list-card"><div class="admin-list-heading"><h2>Contas cadastradas</h2><button class="admin-refresh" id="admin-refresh" type="button">↻ Atualizar</button></div><div class="admin-users-list" id="admin-users-list"><p class="admin-empty">Carregando contas…</p></div></div>
+      </section>
+    </section>
+  </main>
+</div>
+<div class="modal-backdrop" id="operation-modal" aria-hidden="true">
+  <section class="operation-modal" role="dialog" aria-modal="true" aria-labelledby="operation-title">
+    <div class="modal-heading">
+      <div><div class="overline">CENTRAL OPERACIONAL</div><h2 id="operation-title">Rodar operação</h2></div>
+      <button class="modal-close" type="button" data-close-modal aria-label="Fechar">×</button>
+    </div>
+    <div class="mode-selector" role="radiogroup" aria-label="Tipo de operação">
+      <label class="mode-option selected"><input type="radio" name="operation-mode" value="IGAMING BLACK"><span class="radio-mark"></span><span><b>IGAMING BLACK</b><small>Configuração de campanha</small></span></label>
+      <label class="mode-option"><input type="radio" name="operation-mode" value="CPA"><span class="radio-mark"></span><span><b>CPA</b><small>Simulação de operação</small></span></label>
+    </div>
+    <form id="igaming-form" class="operation-form" novalidate>
+      <label class="field"><span>LINK DO SEU FACEBOOK</span><input name="facebookLink" type="url" placeholder="https://facebook.com/..." required></label>
+      <label class="field"><span>Link da plataforma</span><input name="platformLink" type="url" placeholder="https://..." required></label>
+      <label class="field"><span>Valor</span><div class="input-prefix"><i>R$</i><input name="amount" type="number" min="0.01" step="0.01" placeholder="0,00" required></div></label>
+      <button class="meta-connect" id="meta-connect" type="button"><span class="meta-mark">∞</span><span>Vincule seu Meta Ads</span></button>
+      <p class="form-hint">A conexão com a Meta será configurada em uma próxima etapa.</p>
+      <button class="submit-operation" type="submit">Rodar operação <span>→</span></button>
+    </form>
+    <form id="cpa-form" class="operation-form" hidden novalidate>
+      <label class="field"><span>Valor inicial</span><div class="input-prefix"><i>R$</i><input name="initialValue" id="initial-value" type="number" min="0.01" step="0.01" placeholder="0,00" required></div></label>
+      <label class="field"><span>Tempo de operação</span><select name="duration" id="duration" required><option value="1">1 hora</option><option value="2">2 horas</option><option value="4">4 horas</option><option value="8">8 horas</option></select></label>
+      <div class="estimate-card"><div><span>PROJEÇÃO ESTIMADA</span><strong id="estimated-value">R$ 0,00</strong></div></div>
+      <div class="metrics-grid">
+        <div class="metric-card"><span>Risco de perca</span><strong>0,6%</strong></div>
+        <div class="metric-card"><span>Erro porcentual</span><strong>0,75%</strong></div>
+      </div>
+      <div class="manager-count"><span>Número de gerentes na database</span><strong>83</strong></div>
+      <button class="submit-operation" type="submit">Rodar operação <span>→</span></button>
+      <p class="form-hint">O valor estimado é uma projeção calculada pelos multiplicadores informados, não uma garantia de resultado.</p>
+    </form>
+  </section>
+</div>
+<div class="modal-backdrop" id="insufficient-modal" aria-hidden="true">
+  <section class="confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="insufficient-title">
+    <div class="warning-symbol">!</div><h2 id="insufficient-title">Saldo insuficiente</h2>
+    <p>Você não possui saldo suficiente em sua carteira para registrar esta solicitação.</p>
+    <div class="confirm-actions"><button class="secondary-button" type="button" data-close-modal>Fechar</button><button class="submit-operation" id="deposit-button" type="button">Depósito</button></div>
+  </section>
+</div>
+<div class="modal-backdrop" id="deposit-modal" aria-hidden="true">
+  <section class="confirm-modal deposit-modal" role="dialog" aria-modal="true" aria-labelledby="deposit-title">
+    <button class="modal-close deposit-close" type="button" data-close-modal aria-label="Fechar">×</button>
+    <div class="overline">DEPÓSITO DEMONSTRATIVO</div><h2 id="deposit-title">Adicionar saldo</h2>
+    <p>Valor fixo para demonstração</p><strong class="deposit-amount">R$ 100,00</strong>
+    <div class="demo-qr" role="img" aria-label="QR Code ilustrativo, não pagável"><svg viewBox="0 0 210 210" xmlns="http://www.w3.org/2000/svg"><rect width="210" height="210" fill="#fff"/><g fill="#111"><path d="M8 8h58v58H8zm10 10v38h38V18zM144 8h58v58h-58zm10 10v38h38V18zM8 144h58v58H8zm10 10v38h38v-38z"/><path d="M78 8h10v10H78zm20 0h10v10H98zm10 10h10v10h-10zm20 0h10v10h-10zM78 38h10v10H78zm20 10h10v10H98zm20-10h10v10h-10zm20 10h10v10h-10zM78 68h10v10H78zm20 0h10v10H98zm40 0h10v10h-10zm20 10h10v10h-10zM8 78h10v10H8zm20 0h10v10H28zm20 0h10v10H48zm20 0h10v10H68zm30 10h10v10H98zm20 0h10v10h-10zm20 0h10v10h-10zm30 0h10v10h-10zm20 0h10v10h-10zM8 98h10v10H8zm20 10h10v10H28zm20-10h10v10H48zm20 10h10v10H68zm20 10h10v10H88zm20-10h10v10h-10zm20 10h10v10h-10zm20-10h10v10h-10zm20 10h10v10h-10zm20-10h10v10h-10zM78 138h10v10H78zm20 0h10v10H98zm20 10h10v10h-10zm20-10h10v10h-10zm20 20h10v10h-10zm20-20h10v10h-10zm-80 40h10v10H78zm20-10h10v10H98zm20 20h10v10h-10zm20-10h10v10h-10zm20 20h10v10h-10zm20-10h10v10h-10z"/></g></svg></div>
+    <p class="deposit-warning">QR Code ilustrativo. Não é uma cobrança Pix válida e não realiza pagamento nem adiciona saldo.</p>
+    <button class="secondary-button" type="button" data-close-modal>Fechar</button>
+  </section>
+</div>
+
+
+<div class="modal-backdrop" id="telegram-modal" aria-hidden="true">
+  <section class="operation-modal telegram-modal-card" role="dialog" aria-modal="true" aria-labelledby="telegram-modal-title">
+    <div class="modal-heading"><div><div class="overline">VINCULAÇÃO SEGURA</div><h2 id="telegram-modal-title">Conectar Telegram pessoal</h2></div><button class="modal-close" id="telegram-modal-close" type="button" aria-label="Fechar">×</button></div>
+    <p class="telegram-modal-copy">Informe seu número no formato internacional. O Telegram enviará um código pelo aplicativo. Se a verificação em duas etapas estiver ativa, também será solicitada sua senha 2FA.</p>
+    <form id="telegram-phone-form" class="operation-form"><label class="field"><span>NÚMERO DE TELEFONE</span><input id="telegram-phone" type="tel" autocomplete="tel" placeholder="+5511999999999" required></label><button class="submit-operation" type="submit">Enviar código</button></form>
+    <form id="telegram-code-form" class="operation-form" hidden><label class="field"><span>CÓDIGO RECEBIDO NO TELEGRAM</span><input id="telegram-code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="Digite o código" required></label><button class="submit-operation" type="submit">Confirmar código</button></form>
+    <form id="telegram-password-form" class="operation-form" hidden><label class="field"><span>SENHA DE VERIFICAÇÃO EM DUAS ETAPAS</span><input id="telegram-password" type="password" autocomplete="current-password" placeholder="Senha 2FA" required></label><button class="submit-operation" type="submit">Concluir vinculação</button></form>
+    <p id="telegram-feedback" class="form-hint" role="status" aria-live="polite"></p>
+    <p class="telegram-modal-security">Sua sessão será armazenada criptografada no servidor. Nunca compartilhe seu código ou senha com terceiros.</p>
+  </section>
+</div>
+
+<div class="ai-tutorial" id="ai-tutorial" aria-hidden="true"><section class="ai-card" role="dialog" aria-modal="true" aria-labelledby="ai-title"><button class="ai-close" id="ai-close" type="button" aria-label="Fechar">×</button><div class="ai-logo-large" id="ai-logo">𝕏</div><div class="overline">CENTRAL DE INTELIGÊNCIA</div><div id="ai-content"></div></section></div>
+<div class="ai-tutorial" id="ai-run-modal" aria-hidden="true"><section class="ai-card run-card" role="dialog" aria-modal="true" aria-labelledby="run-title"><button class="ai-close" id="run-close" type="button" aria-label="Fechar">×</button><div class="overline">OPERAÇÃO EM ANDAMENTO · DEMONSTRAÇÃO</div><h2 id="run-title">Operação iniciada</h2><div class="run-timer" id="run-timer">05:00</div><p id="run-status">Preparando demonstração…</p><div class="run-progress"><span id="run-progress-bar"></span></div><div id="run-result" hidden></div><button class="ai-link-button" id="run-finish" type="button" hidden>Rodar operação</button></section></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
