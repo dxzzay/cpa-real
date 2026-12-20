@@ -16,7 +16,7 @@ const { StringSession } = require("telegram/sessions");
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === "production";
-const dataDir = path.join(__dirname, "data");
+const dataDir = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, "data");
 fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
 
 const sessionSecret = process.env.SESSION_SECRET;
