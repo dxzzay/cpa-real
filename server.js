@@ -153,6 +153,8 @@ const loginLimiter = rateLimit({
   message: { error: "Muitas tentativas. Aguarde 15 minutos e tente novamente." }
 });
 
+const telegramLimiter = rateLimit({windowMs: 15 * 60 * 1000, limit: 12, standardHeaders: "draft-7", legacyHeaders: false});
+
 app.get("/healthz", (_req, res) => res.status(200).json({ ok: true }));
 app.get("/", (_req, res) => res.redirect("/login.html"));
 
@@ -416,7 +418,6 @@ function openSecret(row){const d=crypto.createDecipheriv("aes-256-gcm",encKey,Bu
 const telegramApiId = Number(process.env.TELEGRAM_API_ID || 0);
 const telegramApiHash = String(process.env.TELEGRAM_API_HASH || "").trim();
 const telegramPending = new Map();
-const telegramLimiter = rateLimit({windowMs: 15 * 60 * 1000, limit: 12, standardHeaders: "draft-7", legacyHeaders: false});
 function telegramConfigured(){return Number.isInteger(telegramApiId) && telegramApiId > 0 && /^[a-f0-9]{32}$/i.test(telegramApiHash);}
 function telegramClient(session=""){if(!telegramConfigured()) throw new Error("O administrador ainda precisa configurar TELEGRAM_API_ID e TELEGRAM_API_HASH no Render.");return new TelegramClient(new StringSession(session),telegramApiId,telegramApiHash,{connectionRetries:3, useWSS:true});}
 function telegramAccount(userId){return db.prepare("SELECT phone, encrypted_session, iv, auth_tag, updated_at FROM telegram_accounts WHERE user_id=?").get(userId);}
