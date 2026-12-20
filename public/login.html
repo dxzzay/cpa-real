@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>REAL CPA — Acesso</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/login.js" defer></script>
+</head>
+<body class="login-page">
+  <main class="login-shell">
+    <section class="login-card" aria-labelledby="login-title">
+      <img class="brand-logo" src="/logo-real-cpa.svg" alt="REAL CPA">
+      <div class="eyebrow">ÁREA RESTRITA</div>
+      <h1 id="login-title">Acesse sua conta</h1>
+      <p class="subtitle">Entre com suas credenciais para continuar.</p>
+
+      <form id="login-form" autocomplete="on">
+        <label for="username">Usuário</label>
+        <input id="username" name="username" type="text" placeholder="Digite seu usuário"
+               autocomplete="username" maxlength="80" required>
+
+        <label for="password">Senha</label>
+        <div class="password-wrap">
+          <input id="password" name="password" type="password" placeholder="Digite sua senha"
+                 autocomplete="current-password" maxlength="200" required>
+          <button class="show-password" type="button" id="toggle-password" aria-label="Mostrar senha">Mostrar</button>
+        </div>
+
+        <p id="login-error" class="error-message" role="alert" aria-live="polite"></p>
+        <button class="submit-button" id="submit-button" type="submit">
+          <span>ENTRAR</span><span aria-hidden="true">→</span>
+        </button>
+      </form>
+      <div class="secure-note"><span class="secure-dot"></span> Conexão protegida · Acesso autorizado</div>
+    </section>
+    <footer>© <span id="year"></span> REAL CPA. Todos os direitos reservados.</footer>
+  </main>
+</body>
+</html>
