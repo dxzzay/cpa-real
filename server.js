@@ -272,9 +272,9 @@ app.patch("/api/admin/users/:id/balance", requireAdmin, (req, res) => {
 });
 
 app.get("/api/me", requireAuth, (req, res) => {
-  const user = db.prepare("SELECT username, role, account_type, display_name, avatar_data FROM users WHERE id = ?").get(req.session.user.id);
+  const user = db.prepare("SELECT id, username, role, account_type, display_name, avatar_data FROM users WHERE id = ?").get(req.session.user.id);
   if (!user) return res.status(404).json({ error: "Conta não encontrada." });
-  res.json({ username: user.username, role: user.role, accountType: user.account_type, displayName: user.display_name || user.username, avatarData: user.avatar_data || null });
+  res.json({ id: user.id, username: user.username, role: user.role, accountType: user.account_type, displayName: user.display_name || user.username, avatarData: user.avatar_data || null });
 });
 
 app.patch("/api/me", requireAuth, (req, res) => {
