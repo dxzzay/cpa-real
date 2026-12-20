@@ -170,6 +170,13 @@ function closeRun(){if(runInterval){clearInterval(runInterval);runInterval=null;
 async function refreshIntegrations(){try{const r=await fetch("/api/ai-integrations",{credentials:"same-origin"});if(r.ok){const d=await r.json();integrations=Object.fromEntries((d.integrations||[]).map(x=>[x.provider,x.status]));integrationSources=Object.fromEntries((d.integrations||[]).map(x=>[x.provider,x.source]));}}catch{}}
 function linked(provider){return integrations[provider]==="connected";}
 function openAI(name){selectedAI=aiDefinitions[name];if(!selectedAI)return;const p=selectedAI.provider;document.getElementById("ai-logo").textContent=selectedAI.logo;
+ if(linked(p)){
+   const label=integrationSources[p]==="simulated"?"Conectado (simulado)":"Conectado";
+   const configs={grok:{scope:"all"},claude:{},deepseek:{},elevenlabs:{voice:"male",accent:"no",laugh:"no"}};
+   aiContent.innerHTML=`<h2>${name} vinculado</h2><p class="ai-security-note">${label}. O painel reconheceu a vinculação. As operações disponíveis continuam sendo demonstrações locais e não chamam serviços externos.</p><button class="ai-link-button" id="ai-start-demo" type="button">Testar operação demonstrativa</button>`;
+   document.getElementById("ai-start-demo").addEventListener("click",()=>startRun(p,configs[p]));
+   setModal(aiModal,true);return;
+ }
  const tutorials={Grok:{title:"Grok",body:"O Grok ajuda a organizar a comunicação com os gerentes. Nesta etapa, você poderá escolher todos os gerentes ou limitar a quantidade antes de iniciar a simulação da operação."},Claude:{title:"Claude Code",body:"O Claude Code será utilizado para procurar novas plataformas para sua operação. Nesta etapa, a janela e o timer são demonstrativos; nenhuma busca real será executada."},DeepSeek:{title:"DeepSeek",body:"O DeepSeek será utilizado para analisar falhas em plataformas e códigos cujo uso tenha sido autorizado. Nesta etapa, a análise é apenas demonstrativa."},ElevenLabs:{title:"ElevenLabs",body:"O ElevenLabs será utilizado para preparar vozes masculinas ou femininas, com as opções de sotaque e entonação de risada. Nesta etapa, nenhum áudio será gerado."}};
  aiContent.innerHTML=`<h2>${tutorials[name].title}</h2><p>${tutorials[name].body}</p><button class="ai-link-button" id="ai-tutorial-continue" type="button">Continuar</button>`;
  document.getElementById("ai-tutorial-continue").addEventListener("click",()=>openAIConnection(name));
