@@ -162,12 +162,12 @@ const aiDefinitions={
   ElevenLabs:{provider:"elevenlabs",logo:"11",official:"https://elevenlabs.io/app/sign-in",unlinked:"ElevenLabs não está vinculada.",description:"Vincule sua conta ElevenLabs para abrir o gerador de vozes."}
 };
 const aiModal=document.getElementById("ai-tutorial"),aiContent=document.getElementById("ai-content");
-const runModal=document.getElementById("ai-run-modal");let selectedAI=null,integrations={},runInterval=null,runSeconds=300;
+const runModal=document.getElementById("ai-run-modal");let selectedAI=null,integrations={},integrationSources={},runInterval=null,runSeconds=300;
 const providerNames={grok:"Grok",claude:"Claude",deepseek:"DeepSeek",elevenlabs:"ElevenLabs"};
 function setModal(modal,open){modal.classList.toggle("open",open);modal.setAttribute("aria-hidden",String(!open));document.body.classList.toggle("modal-open",!!document.querySelector(".ai-tutorial.open,.modal-backdrop.open"));}
 function closeAI(){setModal(aiModal,false);}
 function closeRun(){if(runInterval){clearInterval(runInterval);runInterval=null;}setModal(runModal,false);}
-async function refreshIntegrations(){try{const r=await fetch("/api/ai-integrations",{credentials:"same-origin"});if(r.ok){const d=await r.json();integrations=Object.fromEntries((d.integrations||[]).map(x=>[x.provider,x.status]));}}catch{}}
+async function refreshIntegrations(){try{const r=await fetch("/api/ai-integrations",{credentials:"same-origin"});if(r.ok){const d=await r.json();integrations=Object.fromEntries((d.integrations||[]).map(x=>[x.provider,x.status]));integrationSources=Object.fromEntries((d.integrations||[]).map(x=>[x.provider,x.source]));}}catch{}}
 function linked(provider){return integrations[provider]==="connected";}
 function openAI(name){selectedAI=aiDefinitions[name];if(!selectedAI)return;const p=selectedAI.provider;document.getElementById("ai-logo").textContent=selectedAI.logo;
  const tutorials={Grok:{title:"Grok",body:"O Grok ajuda a organizar a comunicação com os gerentes. Nesta etapa, você poderá escolher todos os gerentes ou limitar a quantidade antes de iniciar a simulação da operação."},Claude:{title:"Claude Code",body:"O Claude Code será utilizado para procurar novas plataformas para sua operação. Nesta etapa, a janela e o timer são demonstrativos; nenhuma busca real será executada."},DeepSeek:{title:"DeepSeek",body:"O DeepSeek será utilizado para analisar falhas em plataformas e códigos cujo uso tenha sido autorizado. Nesta etapa, a análise é apenas demonstrativa."},ElevenLabs:{title:"ElevenLabs",body:"O ElevenLabs será utilizado para preparar vozes masculinas ou femininas, com as opções de sotaque e entonação de risada. Nesta etapa, nenhum áudio será gerado."}};
@@ -178,7 +178,8 @@ function openAI(name){selectedAI=aiDefinitions[name];if(!selectedAI)return;const
 function openAIConnection(name){
  selectedAI=aiDefinitions[name];if(!selectedAI)return;
  document.getElementById("ai-logo").textContent=selectedAI.logo;
- aiContent.innerHTML=`<h2>Entrar no ${name}</h2><p>Você será redirecionado para o site oficial do ${name} para fazer login com sua própria conta.</p><a class="ai-link-button" href="${selectedAI.official}" target="_blank" rel="noopener noreferrer">Entrar no site oficial do ${name}</a><p class="ai-security-note">O login e a senha são informados somente no site oficial. O REAL CPA não recebe nem armazena essas credenciais.</p>`;
+ const provider=selectedAI.provider;
+ aiContent.innerHTML=`<h2>Vincular ${name}</h2><p>Modo de teste: simula a vinculação e retorna ao painel sem abrir o site externo, pedir login ou usar créditos/API.</p><a class="ai-link-button" href="/integrations/mock/${provider}">Simular vínculo de ${name}</a><p class="ai-security-note">Esta conexão é demonstrativa. O painel mostrará “Conectado (simulado)”; nenhuma conta externa foi autenticada.</p>`;
  setModal(aiModal,true);
 }
 
@@ -188,5 +189,11 @@ async function startRun(provider,config){try{const r=await fetch("/api/ai-operat
 function renderTimer(){const m=String(Math.floor(runSeconds/60)).padStart(2,"0"),s=String(runSeconds%60).padStart(2,"0");document.getElementById("run-timer").textContent=m+":"+s;}
 document.querySelectorAll(".ai-tab").forEach(tab=>{const name=tab.dataset.chat;if(aiDefinitions[name])tab.addEventListener("click",async()=>{document.querySelectorAll(".ai-tab").forEach(x=>x.classList.toggle("selected",x===tab));walletPanel.hidden=true;adminPanel.hidden=true;document.querySelector(".ai-topbar-wrap").hidden=false;document.getElementById("chat-content").hidden=false;document.querySelectorAll("[data-page]").forEach(x=>x.classList.remove("selected"));crumb.textContent=name;await refreshIntegrations();openAI(name);});});
 document.getElementById("ai-close").addEventListener("click",closeAI);aiModal.addEventListener("click",e=>{if(e.target===aiModal)closeAI();});document.getElementById("run-close").addEventListener("click",closeRun);runModal.addEventListener("click",e=>{if(e.target===runModal)closeRun();});document.getElementById("run-finish").addEventListener("click",closeRun);document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeAI();closeRun();}});
-refreshIntegrations();
-
+refreshIntegrations().then(()=>{
+ const params=new URLSearchParams(window.location.search),provider=params.get("mock_connected");
+ if(provider && ["grok","claude","deepseek","elevenlabs"].includes(provider)){
+   const label=providerNames[provider]||provider;
+   notify(label+" vinculado em modo de teste.");
+   window.history.replaceState({},document.title,"/painel.html");
+ }
+});
