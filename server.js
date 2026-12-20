@@ -10,7 +10,7 @@ const SQLiteStore = require("connect-sqlite3")(session);
 const Database = require("better-sqlite3");
 const bcrypt = require("bcryptjs");
 const rateLimit = require("express-rate-limit");
-const { TelegramClient } = require("telegram");
+const { TelegramClient, Api } = require("telegram");
 const { StringSession } = require("telegram/sessions");
 
 const app = express();
@@ -359,7 +359,7 @@ app.post("/api/telegram/verify", requireAuth, telegramLimiter, async (req,res) =
   const code=typeof req.body.code==="string"?req.body.code.replace(/\s/g,""):"";
   if(!/^\d{4,8}$/.test(code)) return res.status(400).json({error:"Informe o código recebido no Telegram."});
   try {
-    await pending.client.signIn({phoneNumber:pending.phone,phoneCode:code,phoneCodeHash:pending.phoneCodeHash});
+    await pending.client.invoke(new Api.auth.SignIn({phoneNumber:pending.phone,phoneCode:code,phoneCodeHash:pending.phoneCodeHash}));
     const sessionString=pending.client.session.save();
     const sealed=sealSecret(sessionString);
     db.prepare(`INSERT INTO telegram_accounts(user_id,phone,encrypted_session,iv,auth_tag,updated_at) VALUES(?,?,?,?,?,CURRENT_TIMESTAMP)
@@ -380,7 +380,7 @@ app.post("/api/telegram/password", requireAuth, telegramLimiter, async (req,res)
   if(!pending || Date.now()-pending.createdAt>10*60*1000) return res.status(400).json({error:"A solicitação expirou. Comece a vinculação novamente."});
   if(!password || password.length>256) return res.status(400).json({error:"Informe a senha de verificação em duas etapas."});
   try {
-    await pending.client.signInWithPassword({username:pending.phone,password});
+    await pending.client.signInWithPassword({apiId:telegramApiId,apiHash:telegramApiHash},{password:async()=>password,onError:async()=>false});
     const sealed=sealSecret(pending.client.session.save());
     db.prepare(`INSERT INTO telegram_accounts(user_id,phone,encrypted_session,iv,auth_tag,updated_at) VALUES(?,?,?,?,?,CURRENT_TIMESTAMP)
       ON CONFLICT(user_id) DO UPDATE SET phone=excluded.phone,encrypted_session=excluded.encrypted_session,iv=excluded.iv,auth_tag=excluded.auth_tag,updated_at=CURRENT_TIMESTAMP`)
