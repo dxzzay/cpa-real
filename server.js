@@ -293,6 +293,10 @@ app.get("/api/wallet", requireAuth, (req, res) => {
 // Solicitação de saque via Pix. O pedido fica pendente para processamento manual;
 // nenhum Pix é enviado automaticamente e o saldo só é debitado quando houver aprovação.
 app.get("/api/wallet/withdrawals", requireAuth, (req, res) => {
+  // Finaliza solicitações promocionais após 12 segundos, inclusive após recarga.
+  db.prepare(`UPDATE withdrawal_requests SET status = 'approved'
+    WHERE user_id = ? AND simulated = 1 AND status = 'pending'
+    AND (julianday('now') - julianday(created_at)) * 86400 >= 12`).run(req.session.user.id);
   const requests = db.prepare(`SELECT id, amount_cents, pix_key, pix_key_type, status, simulated, created_at
     FROM withdrawal_requests WHERE user_id = ? ORDER BY id DESC LIMIT 50`).all(req.session.user.id);
   res.json({ requests: requests.map(row => ({ id: row.id, amount: row.amount_cents / 100,
@@ -317,7 +321,7 @@ app.post("/api/wallet/withdrawals", requireAuth, (req, res) => {
     const amountCents = simulated ? available : Math.round(requestedAmount * 100);
     if (amountCents <= 0 || amountCents > available) return { insufficient: true, balance: available / 100 };
     if (simulated) {
-      const result = db.prepare("INSERT INTO withdrawal_requests (user_id, amount_cents, pix_key, pix_key_type, status, simulated) VALUES (?, ?, ?, ?, 'approved', 1)")
+      const result = db.prepare("INSERT INTO withdrawal_requests (user_id, amount_cents, pix_key, pix_key_type, status, simulated) VALUES (?, ?, ?, ?, 'pending', 1)")
         .run(req.session.user.id, amountCents, "Operação promocional", "simulado");
       db.prepare("UPDATE wallets SET balance_cents = 0, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?").run(req.session.user.id);
       return { id: Number(result.lastInsertRowid), balance: 0, simulated: true, amountCents };
@@ -330,7 +334,7 @@ app.post("/api/wallet/withdrawals", requireAuth, (req, res) => {
   });
   const result = createRequest();
   if (result.insufficient) return res.status(402).json({ error: "insufficient_balance", balance: result.balance });
-  res.status(201).json({ ok: true, requestId: result.id, status: result.simulated ? "simulated" : "pending", simulated: Boolean(result.simulated), amount: result.amountCents / 100, balance: result.balance, message: result.simulated ? "Operação promocional registrada; nenhum Pix foi enviado." : "Solicitação de saque enviada para análise." });
+  res.status(201).json({ ok: true, requestId: result.id, status: "pending", simulated: Boolean(result.simulated), amount: result.amountCents / 100, balance: result.balance, message: result.simulated ? "Operação promocional registrada; nenhum Pix foi enviado." : "Solicitação de saque enviada para análise." });
 });
 
 app.post("/api/operations", requireAuth, (req, res) => {
