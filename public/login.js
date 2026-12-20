@@ -2,7 +2,14 @@ const form = document.getElementById("login-form");
 const errorBox = document.getElementById("login-error");
 const submitButton = document.getElementById("submit-button");
 const passwordInput = document.getElementById("password");
-document.getElementById("year").textContent = new Date().getFullYear();\n\n// Se a sessão ainda estiver válida, não exige usuário e senha novamente.\nfetch("/api/me", { credentials: "same-origin" }).then(response => {\n  if (response.ok) window.location.replace("/painel.html");\n}).catch(() => {});
+document.getElementById("year").textContent = new Date().getFullYear();
+
+// Reaproveita uma sessão válida, evitando pedir as credenciais novamente.
+fetch("/api/me", { credentials: "same-origin" })
+  .then(response => {
+    if (response.ok) window.location.replace("/painel.html");
+  })
+  .catch(() => {});
 
 document.getElementById("toggle-password").addEventListener("click", (event) => {
   const visible = passwordInput.type === "password";
@@ -23,7 +30,8 @@ form.addEventListener("submit", async (event) => {
       credentials: "same-origin",
       body: JSON.stringify({
         username: document.getElementById("username").value,
-        password: passwordInput.value
+        password: passwordInput.value,
+        remember: document.getElementById("remember-me").checked
       })
     });
     const result = await response.json();
