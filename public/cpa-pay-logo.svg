@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 120" role="img" aria-labelledby="title">
+<title>CPA Pay</title>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8b5cf6"/><stop offset="1" stop-color="#22c7d9"/></linearGradient></defs>
+<rect x="4" y="4" width="112" height="112" rx="32" fill="#111827"/>
+<path d="M30 45c0-9 7-16 16-16h28c9 0 16 7 16 16v30c0 9-7 16-16 16H46c-9 0-16-7-16-16z" fill="none" stroke="url(#g)" stroke-width="9"/>
+<path d="M47 60h34M64 43v34" stroke="#f8fafc" stroke-width="8" stroke-linecap="round"/>
+<circle cx="91" cy="32" r="8" fill="#22c7d9"/>
+<text x="139" y="75" fill="#f8fafc" font-family="Arial,sans-serif" font-size="46" font-weight="800" letter-spacing="-2">CPA</text>
+<text x="260" y="75" fill="#9b7bf5" font-family="Arial,sans-serif" font-size="46" font-weight="800" letter-spacing="-2">Pay</text>
+</svg>
