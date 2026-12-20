@@ -143,8 +143,9 @@ loadCurrentAccount().catch(()=>window.location.replace("/login.html"));
 const accountPanel=document.getElementById("account-panel");
 function showAccount(){document.querySelectorAll("[data-page]").forEach(item=>item.classList.remove("selected"));document.querySelectorAll("[data-chat]").forEach(item=>item.classList.remove("selected"));document.querySelector(".ai-topbar-wrap").hidden=true;document.getElementById("chat-content").hidden=true;walletPanel.hidden=true;adminPanel.hidden=true;accountPanel.hidden=false;crumb.textContent="Minha conta";loadCurrentAccount().catch(e=>notify(e.message));if(isMobileLayout())setMobileMenuOpen(false);}
 document.getElementById("account-nav").addEventListener("click",showAccount);
-document.getElementById("account-avatar-file").addEventListener("change",event=>{const file=event.target.files?.[0];if(!file)return;if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>2*1024*1024){notify("Escolha uma imagem JPG, PNG ou WebP de até 2 MB.");event.target.value="";return;}const reader=new FileReader();reader.onload=()=>{currentAccount.avatarData=String(reader.result);applyAvatar(currentAccount.avatarData);};reader.onerror=()=>notify("Não foi possível abrir essa imagem.");reader.readAsDataURL(file);});
-document.getElementById("account-form").addEventListener("submit",async event=>{event.preventDefault();const button=event.currentTarget.querySelector("button[type=submit]"),feedback=document.getElementById("account-feedback"),displayName=document.getElementById("account-display-name").value.trim();if(displayName.length<2||displayName.length>32){feedback.textContent="O nome deve ter de 2 a 32 caracteres.";return;}button.disabled=true;feedback.textContent="Salvando alterações…";try{const response=await fetch("/api/me",{method:"PATCH",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({displayName,avatarData:currentAccount.avatarData||null})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Não foi possível salvar.");currentAccount={...currentAccount,...data};document.getElementById("user-name").textContent=currentAccount.displayName;applyAvatar(currentAccount.avatarData);feedback.textContent="Perfil atualizado com sucesso.";}catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}});
+let avatarReadPromise=Promise.resolve();
+document.getElementById("account-avatar-file").addEventListener("change",event=>{const file=event.target.files?.[0];if(!file)return;if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>2*1024*1024){notify("Escolha uma imagem JPG, PNG ou WebP de até 2 MB.");event.target.value="";return;}avatarReadPromise=new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>{currentAccount.avatarData=String(reader.result);applyAvatar(currentAccount.avatarData);resolve();};reader.onerror=()=>{notify("Não foi possível abrir essa imagem.");reject(new Error("Falha ao ler a foto."));};reader.readAsDataURL(file);});});
+document.getElementById("account-form").addEventListener("submit",async event=>{event.preventDefault();const button=event.currentTarget.querySelector("button[type=submit]"),feedback=document.getElementById("account-feedback"),displayName=document.getElementById("account-display-name").value.trim();if(displayName.length<2||displayName.length>32){feedback.textContent="O nome deve ter de 2 a 32 caracteres.";return;}button.disabled=true;feedback.textContent="Salvando alterações…";try{await avatarReadPromise;const response=await fetch("/api/me",{method:"PATCH",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({displayName,avatarData:currentAccount.avatarData||null})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Não foi possível salvar.");currentAccount={...currentAccount,...data};document.getElementById("user-name").textContent=currentAccount.displayName;applyAvatar(currentAccount.avatarData);feedback.textContent="Perfil atualizado com sucesso.";}catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}});
 const adminPanel=document.getElementById("admin-panel");
 function showAdmin(){if(currentUserRole!=="admin"){notify("Acesso restrito à conta admin.");return;}accountPanel.hidden=true;document.querySelectorAll("[data-page]").forEach(item=>item.classList.toggle("selected",item.id==="admin-nav"));document.querySelectorAll("[data-chat]").forEach(item=>item.classList.remove("selected"));document.querySelector(".ai-topbar-wrap").hidden=true;document.getElementById("chat-content").hidden=true;walletPanel.hidden=true;adminPanel.hidden=false;crumb.textContent="Contas";loadAdminUsers();if(window.matchMedia("(max-width: 760px)").matches)setMobileMenuOpen(false);}
 document.getElementById("admin-nav").addEventListener("click",showAdmin);
@@ -163,9 +164,54 @@ async function loadWithdrawals(){
   } catch(error){list.innerHTML="";const p=document.createElement("p");p.className="wallet-empty";p.textContent=error.message;list.append(p);}
 }
 document.getElementById("withdraw-form").addEventListener("submit",async event=>{
-  event.preventDefault();const form=event.currentTarget;const button=form.querySelector('button[type="submit"]');const feedback=document.getElementById("withdraw-feedback");const data=new FormData(form);const simulated=currentUserRole==="admin"||["demo","influencer"].includes(currentAccount?.accountType);button.disabled=true;feedback.textContent=simulated?"Registrando operação promocional…":"Enviando solicitação…";
-  try{let notificationPermission="default";if(simulated&&"Notification" in window&&Notification.permission==="default"){try{notificationPermission=await Notification.requestPermission();}catch{}}else if("Notification" in window){notificationPermission=Notification.permission;}const response=await fetch("/api/wallet/withdrawals",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({amount:Number(data.get("amount")),pixKeyType:String(data.get("pixKeyType")||""),pixKey:String(data.get("pixKey")||"").trim()})});const result=await response.json();if(!response.ok)throw new Error(result.error==="insufficient_balance"?"O valor solicitado ultrapassa seu saldo disponível.":result.error||"Não foi possível solicitar o saque.");if(result.simulated){const value=money(result.amount);feedback.textContent="Operação promocional registrada. Nenhum Pix foi enviado.";notify("REAL CPA · Operação simulada concluída.");if("Notification" in window&&notificationPermission==="granted"){try{const reg=notificationRegistration||await navigator.serviceWorker.ready;await reg.showNotification("REAL CPA",{body:"Operação promocional concluída · "+value,icon:"/logo-real-cpa.svg"});await reg.showNotification("CPA Pay",{body:"Crédito promocional registrado · "+value,icon:"/cpa-pay.svg"});}catch{notify("Operação registrada. Ative as notificações na tela inicial do REAL CPA para receber os avisos.");}}}else{feedback.textContent="Solicitação recebida. Aguarde a análise.";notify("Solicitação de saque registrada.");}form.reset();await loadWallet();await loadWithdrawals();}
-  catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}
+  event.preventDefault();
+  const form=event.currentTarget,button=form.querySelector('button[type="submit"]'),feedback=document.getElementById("withdraw-feedback");
+  const data=new FormData(form),simulated=currentUserRole==="admin"||["demo","influencer"].includes(currentAccount?.accountType);
+  const requested=Number(data.get("amount"));
+  if(simulated&&!window.confirm("Confirmar o saque promocional simulado? O saldo desta carteira será zerado. Nenhum Pix real será enviado."))return;
+  if(!simulated&&!window.confirm("Enviar esta solicitação de saque para análise? Nenhum Pix será enviado automaticamente."))return;
+  button.disabled=true;
+  feedback.textContent=simulated?"Registrando operação promocional…":"Enviando solicitação…";
+  try{
+    const response=await fetch("/api/wallet/withdrawals",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({amount:requested,pixKeyType:String(data.get("pixKeyType")||""),pixKey:String(data.get("pixKey")||"").trim()})});
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error==="insufficient_balance"?"Saldo insuficiente para concluir esta operação.":result.error||"Não foi possível solicitar o saque.");
+    if(result.simulated){
+      const value=money(result.amount);
+      feedback.textContent="Operação promocional concluída. Nenhum Pix real foi enviado.";
+      notify("REAL CPA · Operação promocional concluída · "+value);
+      if("Notification" in window&&Notification.permission==="granted"){
+        try{
+          const reg=notificationRegistration||await navigator.serviceWorker.ready;
+          await reg.showNotification("REAL CPA",{body:"Operação promocional concluída · "+value,icon:"/logo-real-cpa.svg",tag:"real-cpa-withdraw-"+result.requestId});
+          await reg.showNotification("CPA Pay",{body:"Crédito promocional registrado · "+value,icon:"/cpa-pay.svg",tag:"cpa-pay-credit-"+result.requestId});
+        }catch(error){feedback.textContent+=" As notificações do sistema não puderam ser exibidas neste dispositivo.";}
+      }else{
+        feedback.textContent+=" Para receber avisos fora da página, ative as notificações e use o REAL CPA pela Tela de Início do iPhone.";
+      }
+    }else{
+      feedback.textContent="Solicitação recebida e enviada para análise. Não houve transferência automática.";
+      notify("Solicitação de saque registrada.");
+    }
+    form.reset();
+    await loadWallet();
+    await loadWithdrawals();
+  }catch(error){feedback.textContent=error.message;notify(error.message);}
+  finally{button.disabled=false;}
+});
+document.getElementById("enable-notifications").addEventListener("click",async()=>{
+  const feedback=document.getElementById("withdraw-feedback");
+  if(!("Notification" in window)){feedback.textContent="Este navegador não oferece notificações para este site.";return;}
+  const isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const installed=window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+  if(isIOS&&!installed){feedback.textContent="No iPhone, adicione o REAL CPA à Tela de Início e abra pelo ícone antes de ativar as notificações.";return;}
+  try{
+    const permission=Notification.permission==="granted"? "granted":await Notification.requestPermission();
+    if(permission!=="granted"){feedback.textContent="Permissão de notificações não concedida. Você ainda verá o aviso dentro do REAL CPA.";return;}
+    const reg=notificationRegistration||await navigator.serviceWorker.ready;
+    await reg.showNotification("REAL CPA",{body:"Notificações ativadas com sucesso.",icon:"/logo-real-cpa.svg",tag:"real-cpa-notifications-ready"});
+    feedback.textContent="Notificações ativadas neste dispositivo.";
+  }catch(error){feedback.textContent="Não foi possível ativar as notificações neste navegador.";}
 });
 document.getElementById("refresh-withdrawals").addEventListener("click",loadWithdrawals);
 loadWallet();
