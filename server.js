@@ -303,11 +303,11 @@ app.post("/api/wallet/withdrawals", requireAuth, (req, res) => {
   const account = db.prepare("SELECT role, account_type FROM users WHERE id = ?").get(req.session.user.id);
   if (!account) return res.status(404).json({ error: "Conta não encontrada." });
   const simulated = account.role === "admin" || ["demo", "influencer"].includes(account.account_type);
-  const amount = Number(req.body.amount);
+  const requestedAmount = Number(req.body.amount);
   const pixKey = typeof req.body.pixKey === "string" ? req.body.pixKey.trim() : "";
   const pixKeyType = String(req.body.pixKeyType || "").toLowerCase();
   const allowedTypes = ["cpf", "cnpj", "email", "telefone", "aleatoria"];
-  if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000) return res.status(400).json({ error: "Informe um valor de saque válido." });
+  if (!simulated && (!Number.isFinite(requestedAmount) || requestedAmount <= 0 || requestedAmount > 1000000)) return res.status(400).json({ error: "Informe um valor de saque válido." });
   if (!simulated && (!allowedTypes.includes(pixKeyType) || pixKey.length < 3 || pixKey.length > 120 || /[\r\n]/.test(pixKey))) {
     return res.status(400).json({ error: "Informe o tipo e uma chave Pix válida." });
   }
