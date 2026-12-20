@@ -186,7 +186,7 @@ function openAIConnection(name){
  selectedAI=aiDefinitions[name];if(!selectedAI)return;
  document.getElementById("ai-logo").textContent=selectedAI.logo;
  const provider=selectedAI.provider;
- aiContent.innerHTML=`<h2>Vincular ${name}</h2><p>Faça o vínculo da sua conta para continuar.</p><a class="ai-link-button" href="/integrations/mock/${provider}">Vincular ${name}</a><p class="ai-security-note"></p>`;
+ aiContent.innerHTML=`<h2>Vincular ${name}</h2><p>Faça o vínculo da sua conta para continuar.</p><a class="ai-link-button" href="/integrations/mock/${provider}">Vincular ${name}</a>`;
  setModal(aiModal,true);
 }
 
