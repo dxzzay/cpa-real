@@ -41,6 +41,8 @@ db.exec(`
     username TEXT NOT NULL UNIQUE COLLATE NOCASE,
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'user',
+    display_name TEXT,
+    avatar_data TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
   CREATE TABLE IF NOT EXISTS wallets (
@@ -200,6 +202,12 @@ app.post("/api/login", loginLimiter, async (req, res) => {
   });
 });
 
+// Migração compatível com bancos existentes antes dos campos de perfil.
+const userColumns = new Set(db.prepare("PRAGMA table_info(users)").all().map(column => column.name));
+if (!userColumns.has("display_name")) db.exec("ALTER TABLE users ADD COLUMN display_name TEXT");
+if (!userColumns.has("avatar_data")) db.exec("ALTER TABLE users ADD COLUMN avatar_data TEXT");
+db.exec("UPDATE users SET display_name = username WHERE display_name IS NULL OR trim(display_name) = ''");
+
 function requireAuth(req, res, next) {
   if (!req.session.user) return res.status(401).json({ error: "Não autenticado." });
   next();
@@ -255,7 +263,19 @@ app.patch("/api/admin/users/:id/balance", requireAdmin, (req, res) => {
 });
 
 app.get("/api/me", requireAuth, (req, res) => {
-  res.json({ username: req.session.user.username, role: req.session.user.role });
+  const user = db.prepare("SELECT username, role, display_name, avatar_data FROM users WHERE id = ?").get(req.session.user.id);
+  if (!user) return res.status(404).json({ error: "Conta não encontrada." });
+  res.json({ username: user.username, role: user.role, displayName: user.display_name || user.username, avatarData: user.avatar_data || null });
+});
+
+app.patch("/api/me", requireAuth, (req, res) => {
+  const displayName = typeof req.body.displayName === "string" ? req.body.displayName.trim() : "";
+  const avatarData = req.body.avatarData === null ? null : (typeof req.body.avatarData === "string" ? req.body.avatarData : undefined);
+  if (displayName.length < 2 || displayName.length > 32) return res.status(400).json({ error: "O nome deve ter de 2 a 32 caracteres." });
+  if (avatarData === undefined) return res.status(400).json({ error: "Foto de perfil inválida." });
+  if (avatarData !== null && (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(avatarData) || avatarData.length > 2800000)) return res.status(400).json({ error: "A foto deve ser JPG, PNG ou WebP de até 2 MB." });
+  db.prepare("UPDATE users SET display_name = ?, avatar_data = ? WHERE id = ?").run(displayName, avatarData, req.session.user.id);
+  res.json({ displayName, avatarData });
 });
 
 app.get("/api/wallet", requireAuth, (req, res) => {
