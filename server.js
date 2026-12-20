@@ -43,6 +43,7 @@ db.exec(`
     role TEXT NOT NULL DEFAULT 'user',
     display_name TEXT,
     avatar_data TEXT,
+    account_type TEXT NOT NULL DEFAULT 'member' CHECK(account_type IN ('member','demo','influencer')),
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
   CREATE TABLE IF NOT EXISTS wallets (
@@ -81,6 +82,7 @@ db.exec(`
     pix_key TEXT NOT NULL,
     pix_key_type TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','paid')),
+    simulated INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
 `);
@@ -206,6 +208,9 @@ app.post("/api/login", loginLimiter, async (req, res) => {
 const userColumns = new Set(db.prepare("PRAGMA table_info(users)").all().map(column => column.name));
 if (!userColumns.has("display_name")) db.exec("ALTER TABLE users ADD COLUMN display_name TEXT");
 if (!userColumns.has("avatar_data")) db.exec("ALTER TABLE users ADD COLUMN avatar_data TEXT");
+if (!userColumns.has("account_type")) db.exec("ALTER TABLE users ADD COLUMN account_type TEXT NOT NULL DEFAULT 'member'");
+const withdrawalColumns = new Set(db.prepare("PRAGMA table_info(withdrawal_requests)").all().map(column => column.name));
+if (!withdrawalColumns.has("simulated")) db.exec("ALTER TABLE withdrawal_requests ADD COLUMN simulated INTEGER NOT NULL DEFAULT 0");
 db.exec("UPDATE users SET display_name = username WHERE display_name IS NULL OR trim(display_name) = ''");
 
 function requireAuth(req, res, next) {
@@ -221,30 +226,32 @@ function requireAdmin(req, res, next) {
 
 // Administração de contas: endpoints protegidos exclusivamente pelo papel admin.
 app.get("/api/admin/users", requireAdmin, (_req, res) => {
-  const users = db.prepare(`SELECT u.id, u.username, u.role, u.created_at,
+  const users = db.prepare(`SELECT u.id, u.username, u.role, u.account_type, u.created_at,
     COALESCE(w.balance_cents, 0) AS balance_cents
     FROM users u LEFT JOIN wallets w ON w.user_id = u.id
     ORDER BY u.id ASC`).all();
   res.json({ users: users.map(u => ({ id: u.id, username: u.username, role: u.role,
-    createdAt: u.created_at, balance: u.balance_cents / 100 })) });
+    createdAt: u.created_at, accountType: u.account_type, balance: u.balance_cents / 100 })) });
 });
 
 app.post("/api/admin/users", requireAdmin, (req, res) => {
   const username = typeof req.body.username === "string" ? req.body.username.trim() : "";
   const password = typeof req.body.password === "string" ? req.body.password : "";
   const initialBalance = Number(req.body.initialBalance ?? 0);
+  const accountType = String(req.body.accountType || "member").toLowerCase();
+  if (!["member", "demo", "influencer"].includes(accountType)) return res.status(400).json({ error: "Selecione um tipo de conta válido." });
   if (!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)) return res.status(400).json({ error: "O usuário deve ter de 3 a 32 caracteres: letras, números, ponto, hífen ou sublinhado." });
   if (password.length < 10 || password.length > 200) return res.status(400).json({ error: "A senha deve ter pelo menos 10 caracteres." });
   if (!Number.isFinite(initialBalance) || initialBalance < 0 || initialBalance > 100000000) return res.status(400).json({ error: "Informe um saldo inicial válido." });
   try {
     const createUser = db.transaction(() => {
       const hash = bcrypt.hashSync(password, 12);
-      const result = db.prepare("INSERT INTO users (username, password_hash, role) VALUES (?, ?, 'user')").run(username, hash);
+      const result = db.prepare("undefined").run(username, hash, accountType);
       db.prepare("INSERT INTO wallets (user_id, balance_cents) VALUES (?, ?)").run(result.lastInsertRowid, Math.round(initialBalance * 100));
       return Number(result.lastInsertRowid);
     });
     const id = createUser();
-    res.status(201).json({ ok: true, user: { id, username, role: "user", balance: Math.round(initialBalance * 100) / 100 } });
+    res.status(201).json({ ok: true, user: { id, username, role: "user", accountType, balance: Math.round(initialBalance * 100) / 100 } });
   } catch (error) {
     if (String(error.code).includes("SQLITE_CONSTRAINT_UNIQUE")) return res.status(409).json({ error: "Esse nome de usuário já existe." });
     throw error;
@@ -263,9 +270,9 @@ app.patch("/api/admin/users/:id/balance", requireAdmin, (req, res) => {
 });
 
 app.get("/api/me", requireAuth, (req, res) => {
-  const user = db.prepare("SELECT username, role, display_name, avatar_data FROM users WHERE id = ?").get(req.session.user.id);
+  const user = db.prepare("SELECT username, role, account_type, display_name, avatar_data FROM users WHERE id = ?").get(req.session.user.id);
   if (!user) return res.status(404).json({ error: "Conta não encontrada." });
-  res.json({ username: user.username, role: user.role, displayName: user.display_name || user.username, avatarData: user.avatar_data || null });
+  res.json({ username: user.username, role: user.role, accountType: user.account_type, displayName: user.display_name || user.username, avatarData: user.avatar_data || null });
 });
 
 app.patch("/api/me", requireAuth, (req, res) => {
@@ -286,36 +293,44 @@ app.get("/api/wallet", requireAuth, (req, res) => {
 // Solicitação de saque via Pix. O pedido fica pendente para processamento manual;
 // nenhum Pix é enviado automaticamente e o saldo só é debitado quando houver aprovação.
 app.get("/api/wallet/withdrawals", requireAuth, (req, res) => {
-  const requests = db.prepare(`SELECT id, amount_cents, pix_key, pix_key_type, status, created_at
+  const requests = db.prepare(`SELECT id, amount_cents, pix_key, pix_key_type, status, simulated, created_at
     FROM withdrawal_requests WHERE user_id = ? ORDER BY id DESC LIMIT 50`).all(req.session.user.id);
   res.json({ requests: requests.map(row => ({ id: row.id, amount: row.amount_cents / 100,
-    pixKey: row.pix_key, pixKeyType: row.pix_key_type, status: row.status, createdAt: row.created_at })) });
+    pixKey: row.pix_key, pixKeyType: row.pix_key_type, status: row.status, simulated: Boolean(row.simulated), createdAt: row.created_at })) });
 });
 
 app.post("/api/wallet/withdrawals", requireAuth, (req, res) => {
+  const account = db.prepare("SELECT role, account_type FROM users WHERE id = ?").get(req.session.user.id);
+  if (!account) return res.status(404).json({ error: "Conta não encontrada." });
+  const simulated = account.role === "admin" || ["demo", "influencer"].includes(account.account_type);
   const amount = Number(req.body.amount);
   const pixKey = typeof req.body.pixKey === "string" ? req.body.pixKey.trim() : "";
   const pixKeyType = String(req.body.pixKeyType || "").toLowerCase();
   const allowedTypes = ["cpf", "cnpj", "email", "telefone", "aleatoria"];
-  if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000) {
-    return res.status(400).json({ error: "Informe um valor de saque válido." });
-  }
-  if (!allowedTypes.includes(pixKeyType) || pixKey.length < 3 || pixKey.length > 120 || /[\r\n]/.test(pixKey)) {
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000) return res.status(400).json({ error: "Informe um valor de saque válido." });
+  if (!simulated && (!allowedTypes.includes(pixKeyType) || pixKey.length < 3 || pixKey.length > 120 || /[\r\n]/.test(pixKey))) {
     return res.status(400).json({ error: "Informe o tipo e uma chave Pix válida." });
   }
   const amountCents = Math.round(amount * 100);
   const createRequest = db.transaction(() => {
     const wallet = db.prepare("SELECT balance_cents FROM wallets WHERE user_id = ?").get(req.session.user.id);
-    const pending = db.prepare("SELECT COALESCE(SUM(amount_cents), 0) AS total FROM withdrawal_requests WHERE user_id = ? AND status = 'pending'").get(req.session.user.id).total;
-    const available = (wallet?.balance_cents || 0) - pending;
-    if (amountCents > available) return { insufficient: true, balance: Math.max(0, available) / 100 };
-    const result = db.prepare("INSERT INTO withdrawal_requests (user_id, amount_cents, pix_key, pix_key_type) VALUES (?, ?, ?, ?)")
+    const available = wallet?.balance_cents || 0;
+    if (amountCents > available) return { insufficient: true, balance: available / 100 };
+    if (simulated) {
+      const result = db.prepare("INSERT INTO withdrawal_requests (user_id, amount_cents, pix_key, pix_key_type, status, simulated) VALUES (?, ?, ?, ?, 'approved', 1)")
+        .run(req.session.user.id, amountCents, "Operação promocional", "simulado");
+      db.prepare("UPDATE wallets SET balance_cents = balance_cents - ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?").run(amountCents, req.session.user.id);
+      return { id: Number(result.lastInsertRowid), balance: (available - amountCents) / 100, simulated: true };
+    }
+    const pending = db.prepare("SELECT COALESCE(SUM(amount_cents), 0) AS total FROM withdrawal_requests WHERE user_id = ? AND status = 'pending' AND simulated = 0").get(req.session.user.id).total;
+    if (amountCents > available - pending) return { insufficient: true, balance: Math.max(0, available - pending) / 100 };
+    const result = db.prepare("INSERT INTO withdrawal_requests (user_id, amount_cents, pix_key, pix_key_type, simulated) VALUES (?, ?, ?, ?, 0)")
       .run(req.session.user.id, amountCents, pixKey, pixKeyType);
-    return { id: Number(result.lastInsertRowid) };
+    return { id: Number(result.lastInsertRowid), simulated: false };
   });
   const result = createRequest();
   if (result.insufficient) return res.status(402).json({ error: "insufficient_balance", balance: result.balance });
-  res.status(201).json({ ok: true, requestId: result.id, status: "pending", message: "Solicitação de saque enviada para análise." });
+  res.status(201).json({ ok: true, requestId: result.id, status: result.simulated ? "simulated" : "pending", simulated: Boolean(result.simulated), amount: amountCents / 100, balance: result.balance, message: result.simulated ? "Operação promocional registrada; nenhum Pix foi enviado." : "Solicitação de saque enviada para análise." });
 });
 
 app.post("/api/operations", requireAuth, (req, res) => {
