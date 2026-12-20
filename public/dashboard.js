@@ -3,7 +3,7 @@ let toastTimer;
 function notify(message) { toast.textContent = message; toast.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove("show"), 2800); }
 const title = document.getElementById("welcome-title");
 const symbol = document.getElementById("welcome-symbol");
-const crumb = document.getElementById("crumb");
+const crumb = document.getElementById("crumb") || { textContent: "" };
 const description = document.getElementById("welcome-description");
 const aiSymbols = {"CPA I.A":"R","Grok":"𝕏","Claude":"✳","DeepSeek":"◈","ElevenLabs":"11"};
 
