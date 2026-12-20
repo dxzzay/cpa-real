@@ -423,14 +423,27 @@ function telegramClient(session=""){if(!telegramConfigured()) throw new Error("O
 function telegramAccount(userId){return db.prepare("SELECT phone, encrypted_session, iv, auth_tag, updated_at FROM telegram_accounts WHERE user_id=?").get(userId);}
 
 const aiLimiter=rateLimit({windowMs:900000,limit:12,standardHeaders:"draft-7",legacyHeaders:false});
-app.get("/api/ai-integrations",requireAuth,(req,res)=>{const saved=db.prepare("SELECT provider,status,updated_at FROM ai_integrations WHERE user_id=?").all(req.session.user.id);const integrations=Object.entries(AI_PROVIDERS).map(([provider,cfg])=>{const row=saved.find(item=>item.provider===provider);const environmentConfigured=Boolean(process.env[cfg.envKey]);return {provider,status:row?.status==="connected"||environmentConfigured?"connected":"disconnected",source:row?.status==="connected"?"account":environmentConfigured?"environment":null,updatedAt:row?.updated_at||null};});res.json({integrations});});
+// Vinculação demonstrativa: não acessa os provedores nem solicita credenciais externas.
+const MOCK_PROVIDERS = new Set(["grok","claude","deepseek","elevenlabs"]);
+app.get("/integrations/mock/:provider", requireAuth, (req,res) => {
+  const provider=String(req.params.provider||"").toLowerCase();
+  if(!MOCK_PROVIDERS.has(provider)) return res.status(404).send("Provedor não suportado.");
+  const sealed=sealSecret("REAL-CPA-MOCK-LINK:"+provider);
+  db.prepare(`INSERT INTO ai_integrations(user_id,provider,encrypted_secret,iv,auth_tag,status,updated_at)
+    VALUES(?,?,?,?,?,'mock_connected',CURRENT_TIMESTAMP)
+    ON CONFLICT(user_id,provider) DO UPDATE SET encrypted_secret=excluded.encrypted_secret,iv=excluded.iv,
+    auth_tag=excluded.auth_tag,status='mock_connected',updated_at=CURRENT_TIMESTAMP`)
+    .run(req.session.user.id,provider,sealed.secret,sealed.iv,sealed.tag);
+  return res.redirect(303,"/painel.html?mock_connected="+encodeURIComponent(provider));
+});
+app.get("/api/ai-integrations",requireAuth,(req,res)=>{const saved=db.prepare("SELECT provider,status,updated_at FROM ai_integrations WHERE user_id=?").all(req.session.user.id);const integrations=Object.entries(AI_PROVIDERS).map(([provider,cfg])=>{const row=saved.find(item=>item.provider===provider);const environmentConfigured=Boolean(process.env[cfg.envKey]);return {provider,status:["connected","mock_connected"].includes(row?.status)||environmentConfigured?"connected":"disconnected",source:row?.status==="mock_connected"?"simulated":row?.status==="connected"?"account":environmentConfigured?"environment":null,updatedAt:row?.updated_at||null};});res.json({integrations});});
 app.post("/api/ai-integrations/:provider",requireAuth,aiLimiter,async(req,res)=>{const provider=String(req.params.provider).toLowerCase(),cfg=AI_PROVIDERS[provider],key=typeof req.body.apiKey==="string"?req.body.apiKey.trim():"";if(!cfg)return res.status(404).json({error:"Provedor não suportado."});if(key.length<12||key.length>512||/[\r\n]/.test(key))return res.status(400).json({error:"Informe uma chave de API válida."});try{const r=await fetch(cfg.url,{headers:cfg.headers(key),signal:AbortSignal.timeout(12000)});if(!r.ok)return res.status(400).json({error:`A ${cfg.label} não aceitou a credencial. Confira a chave e as permissões.`});const v=sealSecret(key);db.prepare(`INSERT INTO ai_integrations(user_id,provider,encrypted_secret,iv,auth_tag,status,updated_at) VALUES(?,?,?,?,?,'connected',CURRENT_TIMESTAMP) ON CONFLICT(user_id,provider) DO UPDATE SET encrypted_secret=excluded.encrypted_secret,iv=excluded.iv,auth_tag=excluded.auth_tag,status='connected',updated_at=CURRENT_TIMESTAMP`).run(req.session.user.id,provider,v.secret,v.iv,v.tag);res.json({ok:true,provider,status:"connected"});}catch(e){res.status(502).json({error:"Não foi possível validar a chave agora. Tente novamente mais tarde."});}});
 app.delete("/api/ai-integrations/:provider",requireAuth,(req,res)=>{if(!AI_PROVIDERS[req.params.provider])return res.status(404).json({error:"Provedor não suportado."});db.prepare("DELETE FROM ai_integrations WHERE user_id=? AND provider=?").run(req.session.user.id,req.params.provider);res.json({ok:true,status:"disconnected"});});
 // Registra somente a solicitação de demonstração da dashboard. Nenhum provedor, Telegram ou plataforma é acionado.
 app.post("/api/ai-operations",requireAuth,aiLimiter,(req,res)=>{
   const provider=String(req.body.provider||"").toLowerCase();
   if(!["grok","claude","deepseek","elevenlabs"].includes(provider)) return res.status(400).json({error:"IA inválida."});
-  const linked=db.prepare("SELECT 1 FROM ai_integrations WHERE user_id=? AND provider=? AND status='connected'").get(req.session.user.id,provider)||Boolean(process.env[AI_PROVIDERS[provider].envKey]);
+  const linked=db.prepare("SELECT 1 FROM ai_integrations WHERE user_id=? AND provider=? AND status IN ('connected','mock_connected')").get(req.session.user.id,provider)||Boolean(process.env[AI_PROVIDERS[provider].envKey]);
   if(!linked) return res.status(409).json({error:"Esta IA não está vinculada."});
   const config=req.body.config && typeof req.body.config==="object" ? req.body.config : {};
   if(provider==="grok" && config.scope!=="all" && config.scope!=="limited") return res.status(400).json({error:"Selecione o alcance da operação."});
