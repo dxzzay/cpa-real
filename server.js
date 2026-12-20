@@ -125,7 +125,7 @@ app.use(helmet({
   },
   referrerPolicy: { policy: "no-referrer" }
 }));
-app.use(express.json({ limit: "10kb" }));
+app.use(express.json({ limit: "3mb" }));
 app.use(express.urlencoded({ extended: false, limit: "10kb" }));
 
 app.use(session({
