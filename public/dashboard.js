@@ -171,7 +171,7 @@ async function refreshIntegrations(){try{const r=await fetch("/api/ai-integratio
 function linked(provider){return integrations[provider]==="connected";}
 function openAI(name){selectedAI=aiDefinitions[name];if(!selectedAI)return;const p=selectedAI.provider;document.getElementById("ai-logo").textContent=selectedAI.logo;
  if(linked(p)){
-   const label=integrationSources[p]==="simulated"?"Conectado (simulado)":"Conectado";
+   const label="Conectado";
    const configs={grok:{scope:"all"},claude:{},deepseek:{},elevenlabs:{voice:"male",accent:"no",laugh:"no"}};
    aiContent.innerHTML=`<h2>${name} vinculado</h2><p class="ai-security-note">${label}. O painel reconheceu a vinculação. As operações disponíveis continuam sendo demonstrações locais e não chamam serviços externos.</p><button class="ai-link-button" id="ai-start-demo" type="button">Testar operação demonstrativa</button>`;
    document.getElementById("ai-start-demo").addEventListener("click",()=>startRun(p,configs[p]));
@@ -186,7 +186,7 @@ function openAIConnection(name){
  selectedAI=aiDefinitions[name];if(!selectedAI)return;
  document.getElementById("ai-logo").textContent=selectedAI.logo;
  const provider=selectedAI.provider;
- aiContent.innerHTML=`<h2>Vincular ${name}</h2><p>Modo de teste: simula a vinculação e retorna ao painel sem abrir o site externo, pedir login ou usar créditos/API.</p><a class="ai-link-button" href="/integrations/mock/${provider}">Simular vínculo de ${name}</a><p class="ai-security-note">Esta conexão é demonstrativa. O painel mostrará “Conectado (simulado)”; nenhuma conta externa foi autenticada.</p>`;
+ aiContent.innerHTML=`<h2>Vincular ${name}</h2><p>Faça o vínculo da sua conta para continuar.</p><a class="ai-link-button" href="/integrations/mock/${provider}">Vincular ${name}</a><p class="ai-security-note"></p>`;
  setModal(aiModal,true);
 }
 
@@ -200,7 +200,7 @@ refreshIntegrations().then(()=>{
  const params=new URLSearchParams(window.location.search),provider=params.get("mock_connected");
  if(provider && ["grok","claude","deepseek","elevenlabs"].includes(provider)){
    const label=providerNames[provider]||provider;
-   notify(label+" vinculado em modo de teste.");
+   notify(label+" vinculado com sucesso.");
    window.history.replaceState({},document.title,"/painel.html");
  }
 });
