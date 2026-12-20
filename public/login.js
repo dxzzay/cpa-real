@@ -2,7 +2,7 @@ const form = document.getElementById("login-form");
 const errorBox = document.getElementById("login-error");
 const submitButton = document.getElementById("submit-button");
 const passwordInput = document.getElementById("password");
-document.getElementById("year").textContent = new Date().getFullYear();
+document.getElementById("year").textContent = new Date().getFullYear();\n\n// Se a sessão ainda estiver válida, não exige usuário e senha novamente.\nfetch("/api/me", { credentials: "same-origin" }).then(response => {\n  if (response.ok) window.location.replace("/painel.html");\n}).catch(() => {});
 
 document.getElementById("toggle-password").addEventListener("click", (event) => {
   const visible = passwordInput.type === "password";
