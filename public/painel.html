@@ -20,7 +20,7 @@
       <button class="side-link admin-only" id="admin-nav" data-page="Contas" type="button" hidden><span class="side-ico" aria-hidden="true">♙</span><span class="link-label">Contas</span></button>
     </nav>
     <div class="sidebar-bottom">
-      <div class="profile-row"><div class="avatar" id="user-avatar">A</div><div class="profile-text"><b id="user-name">Administrador</b><small id="user-role">Conta</small></div><button id="logout" class="logout" title="Sair" aria-label="Sair">↗</button></div>
+      <div class="profile-row"><div class="avatar" id="user-avatar">A</div><div class="profile-text"><b id="user-name">Administrador</b><small id="user-role">Conta</small></div><button id="account-nav" class="account-nav" type="button" title="Minha conta" aria-label="Minha conta">›</button><button id="logout" class="logout" title="Sair" aria-label="Sair">↗</button></div>
     </div>
   </aside>
   <main class="main-area">
@@ -82,6 +82,16 @@
           <label class="admin-field"><span>SENHA (MÍNIMO 10 CARACTERES)</span><input name="password" type="password" minlength="10" required placeholder="Crie uma senha segura"></label>
           <label class="admin-field"><span>SALDO INICIAL (R$)</span><input name="initialBalance" type="number" min="0" step="0.01" value="0" required></label></div><button class="admin-primary" type="submit">Criar conta</button><p class="admin-feedback" id="admin-feedback" role="status"></p></form>
         <div class="admin-list-card"><div class="admin-list-heading"><h2>Contas cadastradas</h2><button class="admin-refresh" id="admin-refresh" type="button">↻ Atualizar</button></div><div class="admin-users-list" id="admin-users-list"><p class="admin-empty">Carregando contas…</p></div></div>
+      </section>
+      <section class="account-panel" id="account-panel" hidden>
+        <div class="account-heading"><div><div class="overline">PERFIL E PREFERÊNCIAS</div><h1>Minha conta</h1><p>Personalize como seu perfil aparece no REAL CPA.</p></div><div class="account-heading-icon">◉</div></div>
+        <form class="account-card" id="account-form">
+          <div class="account-photo-row"><img id="account-avatar-preview" alt="Foto do perfil" hidden><div class="account-photo-fallback" id="account-avatar-fallback">A</div><div class="account-photo-actions"><strong>Foto do perfil</strong><small>Escolha uma imagem JPG, PNG ou WebP de até 2 MB.</small><label class="account-upload" for="account-avatar-file">Alterar foto</label><input id="account-avatar-file" type="file" accept="image/png,image/jpeg,image/webp" hidden></div></div>
+          <label class="account-field"><span>NOME</span><input id="account-display-name" name="displayName" type="text" minlength="2" maxlength="32" autocomplete="nickname" required></label>
+          <label class="account-field"><span>NOME DE USUÁRIO (UTILIZADO PARA LOGIN)</span><input id="account-username" name="username" type="text" readonly aria-readonly="true"></label>
+          <p class="account-feedback" id="account-feedback" role="status"></p>
+          <button class="account-save" type="submit">Salvar alterações</button>
+        </form>
       </section>
     </section>
   </main>
