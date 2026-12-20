@@ -191,6 +191,8 @@ app.post("/api/login", loginLimiter, async (req, res) => {
   req.session.regenerate((err) => {
     if (err) return res.status(500).json({ error: "Não foi possível iniciar a sessão." });
     req.session.user = { id: user.id, username: user.username, role: user.role };
+    const remember = req.body.remember === true;
+    req.session.cookie.maxAge = remember ? 1000 * 60 * 60 * 24 * 30 : 1000 * 60 * 60 * 8;
     req.session.save((saveErr) => {
       if (saveErr) return res.status(500).json({ error: "Não foi possível iniciar a sessão." });
       return res.json({ ok: true, redirect: "/painel.html" });
