@@ -311,26 +311,26 @@ app.post("/api/wallet/withdrawals", requireAuth, (req, res) => {
   if (!simulated && (!allowedTypes.includes(pixKeyType) || pixKey.length < 3 || pixKey.length > 120 || /[\r\n]/.test(pixKey))) {
     return res.status(400).json({ error: "Informe o tipo e uma chave Pix válida." });
   }
-  const amountCents = Math.round(amount * 100);
   const createRequest = db.transaction(() => {
     const wallet = db.prepare("SELECT balance_cents FROM wallets WHERE user_id = ?").get(req.session.user.id);
     const available = wallet?.balance_cents || 0;
-    if (amountCents > available) return { insufficient: true, balance: available / 100 };
+    const amountCents = simulated ? available : Math.round(requestedAmount * 100);
+    if (amountCents <= 0 || amountCents > available) return { insufficient: true, balance: available / 100 };
     if (simulated) {
       const result = db.prepare("INSERT INTO withdrawal_requests (user_id, amount_cents, pix_key, pix_key_type, status, simulated) VALUES (?, ?, ?, ?, 'approved', 1)")
         .run(req.session.user.id, amountCents, "Operação promocional", "simulado");
-      db.prepare("UPDATE wallets SET balance_cents = balance_cents - ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?").run(amountCents, req.session.user.id);
-      return { id: Number(result.lastInsertRowid), balance: (available - amountCents) / 100, simulated: true };
+      db.prepare("UPDATE wallets SET balance_cents = 0, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?").run(req.session.user.id);
+      return { id: Number(result.lastInsertRowid), balance: 0, simulated: true, amountCents };
     }
     const pending = db.prepare("SELECT COALESCE(SUM(amount_cents), 0) AS total FROM withdrawal_requests WHERE user_id = ? AND status = 'pending' AND simulated = 0").get(req.session.user.id).total;
     if (amountCents > available - pending) return { insufficient: true, balance: Math.max(0, available - pending) / 100 };
     const result = db.prepare("INSERT INTO withdrawal_requests (user_id, amount_cents, pix_key, pix_key_type, simulated) VALUES (?, ?, ?, ?, 0)")
       .run(req.session.user.id, amountCents, pixKey, pixKeyType);
-    return { id: Number(result.lastInsertRowid), simulated: false };
+    return { id: Number(result.lastInsertRowid), simulated: false, amountCents };
   });
   const result = createRequest();
   if (result.insufficient) return res.status(402).json({ error: "insufficient_balance", balance: result.balance });
-  res.status(201).json({ ok: true, requestId: result.id, status: result.simulated ? "simulated" : "pending", simulated: Boolean(result.simulated), amount: amountCents / 100, balance: result.balance, message: result.simulated ? "Operação promocional registrada; nenhum Pix foi enviado." : "Solicitação de saque enviada para análise." });
+  res.status(201).json({ ok: true, requestId: result.id, status: result.simulated ? "simulated" : "pending", simulated: Boolean(result.simulated), amount: result.amountCents / 100, balance: result.balance, message: result.simulated ? "Operação promocional registrada; nenhum Pix foi enviado." : "Solicitação de saque enviada para análise." });
 });
 
 app.post("/api/operations", requireAuth, (req, res) => {
