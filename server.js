@@ -264,7 +264,9 @@ app.patch("/api/admin/users/:id/balance", requireAdmin, (req, res) => {
   if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: "Conta inválida." });
   if (!Number.isFinite(balance) || balance < 0 || balance > 100000000) return res.status(400).json({ error: "Informe um saldo válido." });
   const cents = Math.round(balance * 100);
-  const result = db.prepare("UPDATE wallets SET balance_cents = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND user_id IN (SELECT id FROM users WHERE role = 'user')").run(cents, id);
+  // O admin pode ajustar o próprio saldo de teste ou o saldo de contas comuns.
+  const result = db.prepare("UPDATE wallets SET balance_cents = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND (user_id = ? OR user_id IN (SELECT id FROM users WHERE role = 'user'))")
+    .run(cents, id, req.session.user.id);
   if (!result.changes) return res.status(404).json({ error: "Conta de usuário não encontrada." });
   res.json({ ok: true, userId: id, balance: cents / 100 });
 });
@@ -432,23 +434,34 @@ app.post("/api/telegram/password", requireAuth, telegramLimiter, async (req,res)
   } catch(error) { res.status(400).json({error:"Não foi possível validar a senha 2FA. Confira e tente novamente."}); }
 });
 app.get("/api/telegram/dialogs", requireAuth, telegramLimiter, async (req,res) => {
-  const row=telegramAccount(req.session.user.id);
+  const userId=req.session.user.id;
+  const row=telegramAccount(userId);
   if(!row) return res.status(409).json({error:"Vincule sua conta pessoal do Telegram primeiro."});
-  let client;
   try {
-    client=telegramClient(openSecret(row));
-    await client.connect();
-    const dialogs=await client.getDialogs({limit:50});
-    const conversations=dialogs.map(dialog=>({id:String(dialog.id),title:String(dialog.title||dialog.name||"Conversa"),unreadCount:Number(dialog.unreadCount||0),isGroup:Boolean(dialog.isGroup),isUser:Boolean(dialog.isUser),lastMessage: String(dialog.message?.message||"").slice(0,500),date:dialog.message?.date?new Date(dialog.message.date*1000).toISOString():null}));
-    res.json({conversations});
-  } catch(error) { res.status(502).json({error:"Não foi possível carregar as conversas do Telegram. Verifique a conexão e tente novamente."}); }
-  finally { if(client) await client.disconnect().catch(()=>{}); }
+    let dialogs;
+    try {
+      const client=await getTelegramLiveClient(userId,row);
+      dialogs=await client.getDialogs({limit:50});
+    } catch(firstError) {
+      // Recupera a conexão MTProto uma vez quando a rede do host interrompe o socket.
+      await closeTelegramLiveClient(userId);
+      const retryClient=await getTelegramLiveClient(userId,row);
+      dialogs=await retryClient.getDialogs({limit:50});
+    }
+    const conversations=dialogs.map(dialog=>({id:String(dialog.id),title:String(dialog.title||dialog.name||"Conversa"),unreadCount:Number(dialog.unreadCount||0),isGroup:Boolean(dialog.isGroup),isUser:Boolean(dialog.isUser),lastMessage:String(dialog.message?.message||"").slice(0,500),date:dialog.message?.date?new Date(dialog.message.date*1000).toISOString():null}));
+    res.json({conversations,connected:true});
+  } catch(error) {
+    await closeTelegramLiveClient(userId);
+    res.status(502).json({error:"O Telegram sofreu uma interrupção de rede. A sessão foi preservada; toque em Atualizar para reconectar."});
+  }
 });
 app.delete("/api/telegram", requireAuth, async (req,res) => {
-  const pending=telegramPending.get(req.session.user.id);
+  const userId=req.session.user.id;
+  await closeTelegramLiveClient(userId);
+  const pending=telegramPending.get(userId);
   if(pending?.client) await pending.client.disconnect().catch(()=>{});
-  telegramPending.delete(req.session.user.id);
-  db.prepare("DELETE FROM telegram_accounts WHERE user_id=?").run(req.session.user.id);
+  telegramPending.delete(userId);
+  db.prepare("DELETE FROM telegram_accounts WHERE user_id=?").run(userId);
   res.json({ok:true,connected:false});
 });
 
@@ -459,9 +472,26 @@ function openSecret(row){const d=crypto.createDecipheriv("aes-256-gcm",encKey,Bu
 const telegramApiId = Number(process.env.TELEGRAM_API_ID || 0);
 const telegramApiHash = String(process.env.TELEGRAM_API_HASH || "").trim();
 const telegramPending = new Map();
+// Mantém uma sessão MTProto reutilizável por usuário em vez de abrir e encerrar
+// uma conexão a cada atualização da lista de conversas.
+const telegramLiveClients = new Map();
 function telegramConfigured(){return Number.isInteger(telegramApiId) && telegramApiId > 0 && /^[a-f0-9]{32}$/i.test(telegramApiHash);}
-function telegramClient(session=""){if(!telegramConfigured()) throw new Error("O administrador ainda precisa configurar TELEGRAM_API_ID e TELEGRAM_API_HASH no Render.");return new TelegramClient(new StringSession(session),telegramApiId,telegramApiHash,{connectionRetries:3, useWSS:true});}
+function telegramClient(session=""){if(!telegramConfigured()) throw new Error("O administrador ainda precisa configurar TELEGRAM_API_ID e TELEGRAM_API_HASH no Render.");return new TelegramClient(new StringSession(session),telegramApiId,telegramApiHash,{connectionRetries:8,retryDelay:1500,autoReconnect:true,useWSS:true});}
 function telegramAccount(userId){return db.prepare("SELECT phone, encrypted_session, iv, auth_tag, updated_at FROM telegram_accounts WHERE user_id=?").get(userId);}
+async function getTelegramLiveClient(userId,row){
+  let client=telegramLiveClients.get(userId);
+  if(client && client.connected) return client;
+  if(client) await client.disconnect().catch(()=>{});
+  client=telegramClient(openSecret(row));
+  await client.connect();
+  telegramLiveClients.set(userId,client);
+  return client;
+}
+async function closeTelegramLiveClient(userId){
+  const client=telegramLiveClients.get(userId);
+  telegramLiveClients.delete(userId);
+  if(client) await client.disconnect().catch(()=>{});
+}
 
 const aiLimiter=rateLimit({windowMs:900000,limit:12,standardHeaders:"draft-7",legacyHeaders:false});
 // Vinculação demonstrativa: não acessa os provedores nem solicita credenciais externas.
