@@ -246,7 +246,7 @@ app.post("/api/admin/users", requireAdmin, (req, res) => {
   try {
     const createUser = db.transaction(() => {
       const hash = bcrypt.hashSync(password, 12);
-      const result = db.prepare("undefined").run(username, hash, accountType);
+      const result = db.prepare("INSERT INTO users (username, password_hash, role, account_type) VALUES (?, ?, 'user', ?)").run(username, hash, accountType);
       db.prepare("INSERT INTO wallets (user_id, balance_cents) VALUES (?, ?)").run(result.lastInsertRowid, Math.round(initialBalance * 100));
       return Number(result.lastInsertRowid);
     });
