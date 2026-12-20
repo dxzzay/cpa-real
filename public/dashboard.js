@@ -18,6 +18,18 @@ document.querySelectorAll("[data-chat]").forEach(button => button.addEventListen
   document.getElementById("demo-note").textContent = "A conexão pessoal do Telegram será configurada na próxima etapa.";
 }));
 const walletPanel = document.getElementById("wallet-panel");
+function showOperation() {
+  accountPanel.hidden = true;
+  walletPanel.hidden = true;
+  adminPanel.hidden = true;
+  document.querySelectorAll("[data-page]").forEach(item => item.classList.toggle("selected", item.id === "operation-nav"));
+  document.querySelectorAll("[data-chat]").forEach(item => item.classList.toggle("selected", item.dataset.chat === "CPA I.A"));
+  document.querySelector(".ai-topbar-wrap").hidden = false;
+  document.getElementById("chat-content").hidden = false;
+  crumb.textContent = "Operação";
+  if (isMobileLayout()) setMobileMenuOpen(false);
+}
+document.getElementById("operation-nav").addEventListener("click", showOperation);
 function showWallet() {
   accountPanel.hidden = true;
   document.querySelectorAll("[data-page]").forEach(item => item.classList.toggle("selected", item.id === "wallet-nav"));
@@ -180,11 +192,44 @@ async function loadWallet(){
   try { const response=await fetch("/api/wallet",{credentials:"same-origin"}); const data=await response.json(); if(!response.ok)throw new Error(data.error||"Não foi possível carregar a carteira."); walletBalance=Number(data.balance||0); document.getElementById("account-balance").textContent=money(walletBalance); document.getElementById("wallet-balance-large").textContent=money(walletBalance); if(currentAccount)applyAccountTypeUI(); }
   catch(error){notify(error.message);}
 }
+let withdrawalPollTimer=null;
+const withdrawalKnownStatuses=new Map();
+async function showSystemNotification(title,body,tag){
+  if(!("Notification" in window)||Notification.permission!=="granted")return false;
+  try{
+    const reg=notificationRegistration||await navigator.serviceWorker.ready;
+    await reg.showNotification(title,{body,icon:"/logo-real-cpa.svg",tag,renotify:true});
+    return true;
+  }catch(error){return false;}
+}
 async function loadWithdrawals(){
-  const list=document.getElementById("withdrawal-list"); list.innerHTML='<p class="wallet-empty">Carregando solicitações…</p>';
-  try { const response=await fetch("/api/wallet/withdrawals",{credentials:"same-origin"}); const data=await response.json(); if(!response.ok)throw new Error(data.error||"Não foi possível carregar os saques."); list.replaceChildren();
+  const list=document.getElementById("withdrawal-list");
+  try {
+    const response=await fetch("/api/wallet/withdrawals",{credentials:"same-origin"});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||"Não foi possível carregar os saques.");
+    list.replaceChildren();
     if(!data.requests.length){list.innerHTML='<p class="wallet-empty">Você ainda não fez nenhuma solicitação de saque.</p>';return;}
-    data.requests.forEach(item=>{const row=document.createElement("article");row.className="withdrawal-row";const info=document.createElement("div");info.className="withdrawal-info";const amount=document.createElement("strong");amount.textContent=money(item.amount);const details=document.createElement("small");details.textContent=`Pix ${item.pixKeyType}: ${item.pixKey}`;info.append(amount,details);const status=document.createElement("span");status.className="withdrawal-status";status.textContent=item.simulated?"Simulado":item.status==="pending"?"Em análise":item.status==="paid"?"Pago":item.status==="approved"?"Aprovado":"Recusado";row.append(info,status);list.append(row);});
+    let hasProcessing=false;
+    data.requests.forEach(item=>{
+      const previous=withdrawalKnownStatuses.get(item.id);
+      if(item.simulated&&previous==="pending"&&item.status==="approved"){
+        notify("REAL CPA · Saque promocional aprovado · "+money(item.amount));
+        showSystemNotification("REAL CPA","Saque promocional aprovado · "+money(item.amount),"real-cpa-withdraw-approved-"+item.id);
+      }
+      withdrawalKnownStatuses.set(item.id,item.status);
+      if(item.simulated&&item.status==="pending")hasProcessing=true;
+      const row=document.createElement("article");row.className="withdrawal-row";
+      const info=document.createElement("div");info.className="withdrawal-info";
+      const amount=document.createElement("strong");amount.textContent=money(item.amount);
+      const details=document.createElement("small");details.textContent=item.simulated?"Operação promocional · nenhum Pix enviado":`Pix ${item.pixKeyType}: ${item.pixKey}`;
+      info.append(amount,details);
+      const status=document.createElement("span");status.className="withdrawal-status";
+      status.textContent=item.simulated&&item.status==="pending"?"Processando":item.simulated&&item.status==="approved"?"Aprovado · simulado":item.status==="pending"?"Em análise":item.status==="paid"?"Pago":item.status==="approved"?"Aprovado":"Recusado";
+      row.append(info,status);list.append(row);
+    });
+    if(withdrawalPollTimer){clearTimeout(withdrawalPollTimer);withdrawalPollTimer=null;}
+    if(hasProcessing)withdrawalPollTimer=setTimeout(loadWithdrawals,1500);
   } catch(error){list.innerHTML="";const p=document.createElement("p");p.className="wallet-empty";p.textContent=error.message;list.append(p);}
 }
 document.getElementById("withdraw-form").addEventListener("submit",async event=>{
@@ -202,20 +247,13 @@ document.getElementById("withdraw-form").addEventListener("submit",async event=>
     if(!response.ok)throw new Error(result.error==="insufficient_balance"?"Saldo insuficiente para concluir esta operação.":result.error||"Não foi possível solicitar o saque.");
     if(result.simulated){
       const value=money(result.amount);
-      feedback.textContent="Operação promocional concluída. Nenhum Pix real foi enviado.";
-      notify("REAL CPA · Operação promocional concluída · "+value);
-      if("Notification" in window&&Notification.permission==="granted"){
-        try{
-          const reg=notificationRegistration||await navigator.serviceWorker.ready;
-          await reg.showNotification("REAL CPA",{body:"Operação promocional concluída · "+value,icon:"/logo-real-cpa.svg",tag:"real-cpa-withdraw-"+result.requestId});
-          await reg.showNotification("CPA Pay",{body:"Crédito promocional registrado · "+value,icon:"/cpa-pay.svg",tag:"cpa-pay-credit-"+result.requestId});
-        }catch(error){feedback.textContent+=" As notificações do sistema não puderam ser exibidas neste dispositivo.";}
-      }else{
-        feedback.textContent+=" Para receber avisos fora da página, ative as notificações e use o REAL CPA pela Tela de Início do iPhone.";
-      }
+      feedback.textContent="Saque promocional em processamento por alguns segundos. Nenhum Pix real será enviado.";
+      notify("REAL CPA · Saque promocional solicitado · "+value);
+      await showSystemNotification("REAL CPA","Saque promocional solicitado · "+value,"real-cpa-withdraw-requested-"+result.requestId);
     }else{
-      feedback.textContent="Solicitação recebida e enviada para análise. Não houve transferência automática.";
+      feedback.textContent="Solicitação recebida e enviada para análise. Nenhum Pix foi enviado automaticamente.";
       notify("Solicitação de saque registrada.");
+      await showSystemNotification("REAL CPA","Sua solicitação de saque foi registrada para análise.","real-cpa-withdraw-requested-"+result.requestId);
     }
     form.reset();
     await loadWallet();
