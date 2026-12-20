@@ -71,7 +71,7 @@
           </div>
           <button class="wallet-submit" type="submit">Solicitar saque <span>→</span></button>
           <p class="wallet-feedback" id="withdraw-feedback" role="status"></p>
-          <p class="wallet-disclaimer">A solicitação ficará pendente para análise e processamento. O envio do Pix não é automático.</p>
+          <p class="wallet-disclaimer" id="wallet-disclaimer">Solicitações de membros ficam pendentes para análise. Contas promocionais usam saldo e operações simulados; nenhum Pix é enviado.</p>
         </form>
         <div class="withdraw-history"><div class="withdraw-history-heading"><h2>Solicitações recentes</h2><button id="refresh-withdrawals" type="button">↻ Atualizar</button></div><div id="withdrawal-list" class="withdrawal-list"><p class="wallet-empty">Carregando solicitações…</p></div></div>
       </section>
@@ -80,7 +80,7 @@
         <form class="admin-create-card" id="admin-create-form"><h2>Criar nova conta</h2><div class="admin-fields">
           <label class="admin-field"><span>NOME DE USUÁRIO</span><input name="username" minlength="3" maxlength="32" required placeholder="novo.usuario"></label>
           <label class="admin-field"><span>SENHA (MÍNIMO 10 CARACTERES)</span><input name="password" type="password" minlength="10" required placeholder="Crie uma senha segura"></label>
-          <label class="admin-field"><span>SALDO INICIAL (R$)</span><input name="initialBalance" type="number" min="0" step="0.01" value="0" required></label></div><button class="admin-primary" type="submit">Criar conta</button><p class="admin-feedback" id="admin-feedback" role="status"></p></form>
+          <label class="admin-field"><span>TIPO DE CONTA</span><select name="accountType" required><option value="member">Membro mensal</option><option value="demo">Demo</option><option value="influencer">Influencer</option></select></label><label class="admin-field"><span>SALDO INICIAL (R$)</span><input name="initialBalance" type="number" min="0" step="0.01" value="0" required></label></div><button class="admin-primary" type="submit">Criar conta</button><p class="admin-feedback" id="admin-feedback" role="status"></p></form>
         <div class="admin-list-card"><div class="admin-list-heading"><h2>Contas cadastradas</h2><button class="admin-refresh" id="admin-refresh" type="button">↻ Atualizar</button></div><div class="admin-users-list" id="admin-users-list"><p class="admin-empty">Carregando contas…</p></div></div>
       </section>
       <section class="account-panel" id="account-panel" hidden>
