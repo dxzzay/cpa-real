@@ -247,7 +247,7 @@ async function showSystemNotification(title,body,tag,options={}){
   if(!("Notification" in window)||Notification.permission!=="granted")return false;
   try{
     const reg=notificationRegistration||await navigator.serviceWorker.ready;
-    const notificationOptions={body,tag};
+    const notificationOptions={body,tag,icon:"/2FB27EB7-EFE6-431E-90D7-E38E89EB8F2B.png"};
     if(options.icon)notificationOptions.icon=options.icon;
     await reg.showNotification(title,notificationOptions);
     return true;
@@ -322,7 +322,7 @@ document.getElementById("enable-notifications").addEventListener("click",async()
     const permission=Notification.permission==="granted"? "granted":await Notification.requestPermission();
     if(permission!=="granted"){feedback.textContent="Permissão de notificações não concedida. Você ainda verá o aviso dentro do REAL CPA.";return;}
     const reg=notificationRegistration||await navigator.serviceWorker.ready;
-    await reg.showNotification("REAL CPA",{body:"Notificações ativadas com sucesso.",icon:"/logo-real-cpa.svg",tag:"real-cpa-notifications-ready"});
+    await reg.showNotification("REAL CPA",{body:"Notificações ativadas com sucesso.",icon:"/2FB27EB7-EFE6-431E-90D7-E38E89EB8F2B.png",tag:"real-cpa-notifications-ready"});
     feedback.textContent="Notificações ativadas neste dispositivo.";
   }catch(error){feedback.textContent="Não foi possível ativar as notificações neste navegador.";}
 });
