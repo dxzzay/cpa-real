@@ -249,7 +249,15 @@ async function showSystemNotification(title,body,tag,options={}){
     const reg=notificationRegistration||await navigator.serviceWorker.ready;
     const notificationOptions={body,tag,icon:"/icone-notificacao.svg"};
     if(options.icon)notificationOptions.icon=options.icon;
-    await reg.showNotification(title,notificationOptions);
+
+    // No iOS, o sistema acrescenta "From Nome do App" automaticamente.
+    // Por isso, o título deve descrever o evento, nunca repetir "REAL CPA".
+    const requestedTitle=typeof title==="string"?title.trim():"";
+    const notificationTitle=!requestedTitle||/^real\s*cpa$/i.test(requestedTitle)
+      ?"Atualização do REAL CPA"
+      :requestedTitle;
+
+    await reg.showNotification(notificationTitle,notificationOptions);
     return true;
   }catch(error){return false;}
 }
@@ -300,11 +308,11 @@ document.getElementById("withdraw-form").addEventListener("submit",async event=>
       const value=money(result.amount);
       feedback.textContent="Saque promocional em processamento por alguns segundos. Nenhum Pix real será enviado.";
       notify("REAL CPA · Saque promocional solicitado · "+value);
-      await showSystemNotification("REAL CPA","Saque solicitado · "+value,"real-cpa-withdraw-requested-"+result.requestId);
+      await showSystemNotification("Saque promocional solicitado","Saque solicitado · "+value,"real-cpa-withdraw-requested-"+result.requestId);
     }else{
       feedback.textContent="Solicitação recebida e enviada para análise. Nenhum Pix foi enviado automaticamente.";
       notify("Solicitação de saque registrada.");
-      await showSystemNotification("REAL CPA","Sua solicitação de saque foi registrada para análise.","real-cpa-withdraw-requested-"+result.requestId);
+      await showSystemNotification("Solicitação de saque recebida","Sua solicitação de saque foi registrada para análise.","real-cpa-withdraw-requested-"+result.requestId);
     }
     form.reset();
     await loadWallet();
@@ -322,7 +330,8 @@ document.getElementById("enable-notifications").addEventListener("click",async()
     const permission=Notification.permission==="granted"? "granted":await Notification.requestPermission();
     if(permission!=="granted"){feedback.textContent="Permissão de notificações não concedida. Você ainda verá o aviso dentro do REAL CPA.";return;}
     const reg=notificationRegistration||await navigator.serviceWorker.ready;
-    await reg.showNotification("REAL CPA",{body:"Notificações ativadas com sucesso.",icon:"/icone-notificacao.svg",tag:"real-cpa-notifications-ready"});
+    // O título descreve a confirmação; o iOS já identifica o app na linha "From".
+    await reg.showNotification("Notificações ativadas",{body:"Notificações ativadas com sucesso.",icon:"/icone-notificacao.svg",tag:"real-cpa-notifications-ready"});
     feedback.textContent="Notificações ativadas neste dispositivo.";
   }catch(error){feedback.textContent="Não foi possível ativar as notificações neste navegador.";}
 });
