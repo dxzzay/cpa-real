@@ -243,11 +243,13 @@ async function loadWallet(){
 }
 let withdrawalPollTimer=null;
 const withdrawalKnownStatuses=new Map();
-async function showSystemNotification(title,body,tag){
+async function showSystemNotification(title,body,tag,options={}){
   if(!("Notification" in window)||Notification.permission!=="granted")return false;
   try{
     const reg=notificationRegistration||await navigator.serviceWorker.ready;
-    await reg.showNotification(title,{body,icon:"/2FB27EB7-EFE6-431E-90D7-E38E89EB8F2B.png",tag,renotify:false});
+    const notificationOptions={body,tag};
+    if(options.icon)notificationOptions.icon=options.icon;
+    await reg.showNotification(title,notificationOptions);
     return true;
   }catch(error){return false;}
 }
@@ -264,7 +266,7 @@ async function loadWithdrawals(){
       const previous=withdrawalKnownStatuses.get(item.id);
       if(item.simulated&&previous==="pending"&&item.status==="approved"){
         notify("REAL CPA · Saque promocional aprovado · "+money(item.amount));
-        showSystemNotification("Pix Recebido","Real CPA Pagamentos LTDA te enviou um Pix de "+money(item.amount)+" aprovada no REAL CPA. Nenhum Pix real foi enviado.","real-cpa-withdraw-approved-"+item.id);
+        showSystemNotification("Pix Recebido","Real CPA Pagamentos LTDA te enviou um Pix de "+money(item.amount)+" aprovada no REAL CPA. Nenhum Pix real foi enviado.","real-cpa-withdraw-approved-"+item.id,{icon:"/2FB27EB7-EFE6-431E-90D7-E38E89EB8F2B.png?v=20261221"});
       }
       withdrawalKnownStatuses.set(item.id,item.status);
       if(item.simulated&&item.status==="pending")hasProcessing=true;
