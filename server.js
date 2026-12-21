@@ -279,12 +279,19 @@ app.get("/api/me", requireAuth, (req, res) => {
 
 app.patch("/api/me", requireAuth, (req, res) => {
   const displayName = typeof req.body.displayName === "string" ? req.body.displayName.trim() : "";
-  const avatarData = req.body.avatarData === null ? null : (typeof req.body.avatarData === "string" ? req.body.avatarData : undefined);
   if (displayName.length < 2 || displayName.length > 32) return res.status(400).json({ error: "O nome deve ter de 2 a 32 caracteres." });
-  if (avatarData === undefined) return res.status(400).json({ error: "Foto de perfil inválida." });
-  if (avatarData !== null && (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(avatarData) || avatarData.length > 2800000)) return res.status(400).json({ error: "A foto deve ser JPG, PNG ou WebP de até 2 MB." });
-  db.prepare("UPDATE users SET display_name = ?, avatar_data = ? WHERE id = ?").run(displayName, avatarData, req.session.user.id);
-  res.json({ displayName, avatarData });
+  const hasAvatar = Object.prototype.hasOwnProperty.call(req.body, "avatarData");
+  const avatarData = req.body.avatarData;
+  if (hasAvatar && avatarData !== null && (typeof avatarData !== "string" || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(avatarData) || avatarData.length > 2800000)) {
+    return res.status(400).json({ error: "A foto deve ser JPG, PNG ou WebP de até 2 MB." });
+  }
+  if (hasAvatar) {
+    db.prepare("UPDATE users SET display_name = ?, avatar_data = ? WHERE id = ?").run(displayName, avatarData, req.session.user.id);
+  } else {
+    db.prepare("UPDATE users SET display_name = ? WHERE id = ?").run(displayName, req.session.user.id);
+  }
+  const saved = db.prepare("SELECT display_name, avatar_data FROM users WHERE id = ?").get(req.session.user.id);
+  res.json({ displayName: saved.display_name || displayName, avatarData: saved.avatar_data || null });
 });
 
 app.get("/api/wallet", requireAuth, (req, res) => {
