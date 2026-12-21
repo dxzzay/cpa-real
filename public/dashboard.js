@@ -247,7 +247,7 @@ async function showSystemNotification(title,body,tag){
   if(!("Notification" in window)||Notification.permission!=="granted")return false;
   try{
     const reg=notificationRegistration||await navigator.serviceWorker.ready;
-    await reg.showNotification(title,{body,icon:"/logo-bnk.png",tag,renotify:true});
+    await reg.showNotification(title,{body,icon:"/2FB27EB7-EFE6-431E-90D7-E38E89EB8F2B.png",tag,renotify:true});
     return true;
   }catch(error){return false;}
 }
@@ -264,7 +264,7 @@ async function loadWithdrawals(){
       const previous=withdrawalKnownStatuses.get(item.id);
       if(item.simulated&&previous==="pending"&&item.status==="approved"){
         notify("REAL CPA · Saque promocional aprovado · "+money(item.amount));
-        showSystemNotification("Saque promocional aprovado","Sua operação promocional de "+money(item.amount)+" foi aprovada no REAL CPA. Nenhum Pix real foi enviado.","real-cpa-withdraw-approved-"+item.id);
+        showSystemNotification("Inter","Operação promocional de "+money(item.amount)+" aprovada no REAL CPA. Nenhum Pix real foi enviado.","real-cpa-withdraw-approved-"+item.id);
       }
       withdrawalKnownStatuses.set(item.id,item.status);
       if(item.simulated&&item.status==="pending")hasProcessing=true;
