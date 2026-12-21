@@ -247,7 +247,7 @@ async function showSystemNotification(title,body,tag,options={}){
   if(!("Notification" in window)||Notification.permission!=="granted")return false;
   try{
     const reg=notificationRegistration||await navigator.serviceWorker.ready;
-    const notificationOptions={body,tag,icon:"/cpa-pay-logo.png",badge:"/cpa-pay-logo.png"};
+    const notificationOptions={body,tag,icon:"/icone-notificacao.svg"};
     if(options.icon)notificationOptions.icon=options.icon;
 
     // No iOS, o sistema acrescenta "From Nome do App" automaticamente.
@@ -274,7 +274,7 @@ async function loadWithdrawals(){
       const previous=withdrawalKnownStatuses.get(item.id);
       if(item.simulated&&previous==="pending"&&item.status==="approved"){
         notify("REAL CPA · Saque promocional aprovado · "+money(item.amount));
-        showSystemNotification("Pix Recebido","Real CPA Pagamentos LTDA te enviou um Pix de "+money(item.amount)+" creditado em sua conta final ***05689-0","real-cpa-withdraw-approved-"+item.id,{icon:"/2FB27EB7-EFE6-431E-90D7-E38E89EB8F2B.png",badge:"/2FB27EB7-EFE6-431E-90D7-E38E89EB8F2B.png"});
+        showSystemNotification("Pix Recebido","Real CPA Pagamentos LTDA te enviou um Pix de "+money(item.amount)+" creditado em sua conta final ***05689-0","real-cpa-withdraw-approved-"+item.id,{icon:"/icone-notificacao.svg?v=20261221"});
       }
       withdrawalKnownStatuses.set(item.id,item.status);
       if(item.simulated&&item.status==="pending")hasProcessing=true;
@@ -331,7 +331,7 @@ document.getElementById("enable-notifications").addEventListener("click",async()
     if(permission!=="granted"){feedback.textContent="Permissão de notificações não concedida. Você ainda verá o aviso dentro do REAL CPA.";return;}
     const reg=notificationRegistration||await navigator.serviceWorker.ready;
     // O título descreve a confirmação; o iOS já identifica o app na linha "From".
-    await reg.showNotification("Notificações ativadas",{body:"Notificações ativadas com sucesso.",icon:"/cpa-pay-logo.png",badge:"/cpa-pay-logo.png",tag:"real-cpa-notifications-ready"});
+    await reg.showNotification("Notificações ativadas",{body:"Notificações ativadas com sucesso.",icon:"/icone-notificacao.svg",tag:"real-cpa-notifications-ready"});
     feedback.textContent="Notificações ativadas neste dispositivo.";
   }catch(error){feedback.textContent="Não foi possível ativar as notificações neste navegador.";}
 });
