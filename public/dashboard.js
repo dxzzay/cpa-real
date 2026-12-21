@@ -180,8 +180,57 @@ const accountPanel=document.getElementById("account-panel");
 function showAccount(){document.querySelectorAll("[data-page]").forEach(item=>item.classList.remove("selected"));document.querySelectorAll("[data-chat]").forEach(item=>item.classList.remove("selected"));document.querySelector(".ai-topbar-wrap").hidden=true;document.getElementById("chat-content").hidden=true;walletPanel.hidden=true;adminPanel.hidden=true;accountPanel.hidden=false;crumb.textContent="Minha conta";loadCurrentAccount().catch(e=>notify(e.message));if(isMobileLayout())setMobileMenuOpen(false);}
 document.getElementById("account-nav").addEventListener("click",showAccount);
 let avatarReadPromise=Promise.resolve();
-document.getElementById("account-avatar-file").addEventListener("change",event=>{const file=event.target.files?.[0];if(!file)return;if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>2*1024*1024){notify("Escolha uma imagem JPG, PNG ou WebP de até 2 MB.");event.target.value="";return;}avatarReadPromise=new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>{currentAccount.avatarData=String(reader.result);applyAvatar(currentAccount.avatarData);resolve();};reader.onerror=()=>{notify("Não foi possível abrir essa imagem.");reject(new Error("Falha ao ler a foto."));};reader.readAsDataURL(file);});});
-document.getElementById("account-form").addEventListener("submit",async event=>{event.preventDefault();const button=event.currentTarget.querySelector("button[type=submit]"),feedback=document.getElementById("account-feedback"),displayName=document.getElementById("account-display-name").value.trim();if(displayName.length<2||displayName.length>32){feedback.textContent="O nome deve ter de 2 a 32 caracteres.";return;}button.disabled=true;feedback.textContent="Salvando alterações…";try{await avatarReadPromise;const response=await fetch("/api/me",{method:"PATCH",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({displayName,avatarData:currentAccount.avatarData||null})});const data=await response.json();if(!response.ok)throw new Error(data.error||"Não foi possível salvar.");currentAccount={...currentAccount,...data};document.getElementById("user-name").textContent=currentAccount.displayName;applyAvatar(currentAccount.avatarData);feedback.textContent="Perfil atualizado com sucesso.";}catch(error){feedback.textContent=error.message;}finally{button.disabled=false;}});
+document.getElementById("account-avatar-file").addEventListener("change",event=>{
+  const file=event.target.files?.[0]; if(!file)return;
+  if(!file.type.startsWith("image/") || file.size>12*1024*1024){notify("Escolha uma imagem de até 12 MB.");event.target.value="";return;}
+  avatarReadPromise=new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onerror=()=>reject(new Error("Não foi possível abrir essa imagem."));
+    reader.onload=()=>{
+      const img=new Image();
+      img.onerror=()=>reject(new Error("Formato de imagem não suportado. Escolha JPG ou PNG."));
+      img.onload=()=>{
+        try{
+          const scale=Math.min(1,1200/Math.max(img.naturalWidth,img.naturalHeight));
+          const canvas=document.createElement("canvas");
+          canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+          canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+          const ctx=canvas.getContext("2d");
+          if(!ctx)throw new Error("Não foi possível processar a foto.");
+          ctx.drawImage(img,0,0,canvas.width,canvas.height);
+          const compressed=canvas.toDataURL("image/jpeg",0.78);
+          if(compressed.length>2800000)throw new Error("A foto ficou muito grande. Escolha outra imagem.");
+          currentAccount.avatarData=compressed;
+          applyAvatar(compressed);
+          resolve();
+        }catch(error){reject(error);}
+      };
+      img.src=String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  }).catch(error=>{notify(error.message||"Falha ao processar a foto.");throw error;});
+});
+document.getElementById("account-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const form=event.currentTarget,button=form.querySelector("button[type=submit]"),feedback=document.getElementById("account-feedback"),displayName=document.getElementById("account-display-name").value.trim();
+  if(displayName.length<2||displayName.length>32){feedback.textContent="O nome deve ter de 2 a 32 caracteres.";return;}
+  button.disabled=true;feedback.textContent="Salvando alterações…";
+  try{
+    await avatarReadPromise;
+    const payload={displayName};
+    if(Object.prototype.hasOwnProperty.call(currentAccount,"avatarData"))payload.avatarData=currentAccount.avatarData||null;
+    const response=await fetch("/api/me",{method:"PATCH",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||"Não foi possível salvar o perfil.");
+    currentAccount={...currentAccount,...data};
+    document.getElementById("user-name").textContent=currentAccount.displayName||currentAccount.username;
+    document.getElementById("account-display-name").value=currentAccount.displayName||currentAccount.username;
+    applyAvatar(currentAccount.avatarData);
+    feedback.textContent="Perfil atualizado com sucesso.";
+    notify("Perfil atualizado com sucesso.");
+  }catch(error){feedback.textContent=error.message||"Não foi possível salvar o perfil.";}
+  finally{button.disabled=false;}
+});
 const adminPanel=document.getElementById("admin-panel");
 function showAdmin(){if(currentUserRole!=="admin"){notify("Acesso restrito à conta admin.");return;}accountPanel.hidden=true;document.querySelectorAll("[data-page]").forEach(item=>item.classList.toggle("selected",item.id==="admin-nav"));document.querySelectorAll("[data-chat]").forEach(item=>item.classList.remove("selected"));document.querySelector(".ai-topbar-wrap").hidden=true;document.getElementById("chat-content").hidden=true;walletPanel.hidden=true;adminPanel.hidden=false;crumb.textContent="Contas";loadAdminUsers();if(window.matchMedia("(max-width: 760px)").matches)setMobileMenuOpen(false);}
 document.getElementById("admin-nav").addEventListener("click",showAdmin);
