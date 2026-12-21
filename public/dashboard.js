@@ -274,7 +274,7 @@ async function loadWithdrawals(){
       const previous=withdrawalKnownStatuses.get(item.id);
       if(item.simulated&&previous==="pending"&&item.status==="approved"){
         notify("REAL CPA · Saque promocional aprovado · "+money(item.amount));
-        showSystemNotification("Pix Recebido","Real CPA Pagamentos LTDA te enviou um Pix de "+money(item.amount)+" aprovada no REAL CPA. Nenhum Pix real foi enviado.","real-cpa-withdraw-approved-"+item.id,{icon:"/icone-notificacao.svg?v=20261221"});
+        showSystemNotification("Pix Recebido","Real CPA Pagamentos LTDA te enviou um Pix de "+money(item.amount)+" creditado em sua conta final ***05689-0","real-cpa-withdraw-approved-"+item.id,{icon:"/icone-notificacao.svg?v=20261221"});
       }
       withdrawalKnownStatuses.set(item.id,item.status);
       if(item.simulated&&item.status==="pending")hasProcessing=true;
