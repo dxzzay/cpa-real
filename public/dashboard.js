@@ -247,7 +247,7 @@ async function showSystemNotification(title,body,tag){
   if(!("Notification" in window)||Notification.permission!=="granted")return false;
   try{
     const reg=notificationRegistration||await navigator.serviceWorker.ready;
-    await reg.showNotification(title,{body,icon:"/2FB27EB7-EFE6-431E-90D7-E38E89EB8F2B.png",tag,renotify:true});
+    await reg.showNotification(title,{body,icon:"/2FB27EB7-EFE6-431E-90D7-E38E89EB8F2B.png",tag,renotify:false});
     return true;
   }catch(error){return false;}
 }
