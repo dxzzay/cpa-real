@@ -247,7 +247,7 @@ async function showSystemNotification(title,body,tag){
   if(!("Notification" in window)||Notification.permission!=="granted")return false;
   try{
     const reg=notificationRegistration||await navigator.serviceWorker.ready;
-    await reg.showNotification(title,{body,icon:"/logo-real-cpa.svg",tag,renotify:true});
+    await reg.showNotification(title,{body,icon:"/logo-bnk.png",tag,renotify:true});
     return true;
   }catch(error){return false;}
 }
@@ -264,7 +264,7 @@ async function loadWithdrawals(){
       const previous=withdrawalKnownStatuses.get(item.id);
       if(item.simulated&&previous==="pending"&&item.status==="approved"){
         notify("REAL CPA · Saque promocional aprovado · "+money(item.amount));
-        showSystemNotification("REAL CPA","Saque promocional aprovado · "+money(item.amount),"real-cpa-withdraw-approved-"+item.id);
+        showSystemNotification("Saque promocional aprovado","Sua operação promocional de "+money(item.amount)+" foi aprovada no REAL CPA. Nenhum Pix real foi enviado.","real-cpa-withdraw-approved-"+item.id);
       }
       withdrawalKnownStatuses.set(item.id,item.status);
       if(item.simulated&&item.status==="pending")hasProcessing=true;
@@ -298,7 +298,7 @@ document.getElementById("withdraw-form").addEventListener("submit",async event=>
       const value=money(result.amount);
       feedback.textContent="Saque promocional em processamento por alguns segundos. Nenhum Pix real será enviado.";
       notify("REAL CPA · Saque promocional solicitado · "+value);
-      await showSystemNotification("REAL CPA","Saque promocional solicitado · "+value,"real-cpa-withdraw-requested-"+result.requestId);
+      await showSystemNotification("REAL CPA","Saque solicitado · "+value,"real-cpa-withdraw-requested-"+result.requestId);
     }else{
       feedback.textContent="Solicitação recebida e enviada para análise. Nenhum Pix foi enviado automaticamente.";
       notify("Solicitação de saque registrada.");
