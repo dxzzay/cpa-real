@@ -254,7 +254,7 @@ async function showSystemNotification(title,body,tag,options={}){
     // Por isso, o título deve descrever o evento, nunca repetir "REAL CPA".
     const requestedTitle=typeof title==="string"?title.trim():"";
     const notificationTitle=!requestedTitle||/^real\s*cpa$/i.test(requestedTitle)
-      ?"Atualização do REAL CPA"
+      ?"Nova atualização"
       :requestedTitle;
 
     await reg.showNotification(notificationTitle,notificationOptions);
